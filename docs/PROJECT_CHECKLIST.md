@@ -2,6 +2,15 @@
 
 Ultimo aggiornamento: 20/11/2026
 
+## Hero 3D e note olfattive animate — 18/12/2026, branch `feat/hero-3d-scent`
+
+- Hero: carosello prospettico con un profumo disponibile per famiglia olfattiva (massimo 6). La selezione è in `src/lib/scent/hero.ts`; i prodotti esauriti o non pubblicati spariscono da soli.
+- Flaconi: packshot e rotazioni di 24 fotogrammi ricavati dalle foto reali con VidoGrid, in `public/scent/bottles/<slug>`. I lati non visibili nella foto originale sono ricostruiti dall'AI.
+- Note: `src/lib/scent/ingredients.ts` associa le note Supabase a 48 ingredienti; le note senza corrispondenza restano solo testo. Attivo in hero, schede prodotto e card.
+- Nuovo flacone 3D: packshot su fondo uniforme, video di rotazione di 4 secondi, `node scripts/build-bottle-turntable.mjs <slug> <video>`, poi una riga in `heroBottles`.
+- [ ] Confronto dei flaconi 3D con i prodotti fisici in negozio.
+- [ ] Validazione della Preview prima del merge su `main`.
+
 ## Immagine ad arco e testi storefront — 20/11/2026
 
 - Branch `feat/storefront-copy-refresh`: foto della vetrina a tutta superficie, ritagliata dall'arco con proporzioni conservate. Eliminati riquadro interno, padding e blend che alterava i colori. Immagini originali invariate, Next Image quality 90 e sizes fino a 400px (risoluzione responsive per display densi); cambio foto con sola dissolvenza.

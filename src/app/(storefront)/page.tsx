@@ -1,13 +1,14 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, ArrowUpRight, MapPin, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
 import { BundleBuilder } from '@/components/storefront/bundle-builder';
 import { FragranceFinderQuiz } from '@/components/storefront/fragrance-finder-quiz';
 import { RecentlyViewedProducts } from '@/components/storefront/recently-viewed';
 import { BoutiqueMotion } from '@/components/storefront/boutique-motion';
-import { ScentDiscovery, type ScentChapter } from '@/components/storefront/scent-discovery';
+import { HeroScentStage } from '@/components/storefront/hero-scent-stage';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/product/product-card';
+import { selectHeroScents } from '@/lib/scent/hero';
 import { getSupabaseCategories, getSupabaseProducts } from '@/lib/supabase/catalog';
 
 const benefits = [
@@ -19,41 +20,22 @@ const benefits = [
 export default async function HomePage() {
   const [categories, products] = await Promise.all([getSupabaseCategories(), getSupabaseProducts()]);
   const featured = [...products].sort((a, b) => Number(b.tags.includes('bestseller')) - Number(a.tags.includes('bestseller'))).slice(0, 4);
-  const available = products.filter(product => product.stock > 0);
-  const selectedProductIds = new Set<string>();
-  const chapters: ScentChapter[] = [
-    { label: 'Legnoso', match: /oud|sandalo|cedro|legno/i },
-    { label: 'Gourmand', match: /vaniglia|tonka|caramello|cioccolato/i },
-    { label: 'Floreale', match: /rosa|gelsomino|fiori|floreale/i }
-  ].flatMap(({ label, match }) => {
-    const product = available.find(entry => !selectedProductIds.has(entry.id) && match.test([...entry.notes.top, ...entry.notes.heart, ...entry.notes.base].join(' ')));
-    if (!product) return [];
-    selectedProductIds.add(product.id);
-    const { slug, name, brand, image, price } = product;
-    return [{ label, product: { slug, name, brand, image, price } }];
-  });
+  const heroScents = selectHeroScents(products);
   const brands = [...new Set(products.map(product => product.brand))].slice(0, 6);
 
   return (
     <BoutiqueMotion>
       <section className="boutique-hero relative overflow-hidden text-cream" aria-labelledby="boutique-heading">
         <div className="hero-contours" aria-hidden="true" />
-        <div className="container relative grid items-center gap-12 py-12 sm:py-16 lg:grid-cols-[1.05fr_1fr] lg:gap-20 lg:py-20">
-          <div className="hero-copy">
-            <div className="mb-8 flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-saffron sm:text-xs">
-              <span className="h-px w-9 bg-saffron/60" aria-hidden="true" /> Profumeria araba · Bologna
-            </div>
-            <h1 id="boutique-heading" className="max-w-xl font-serif text-[3.6rem] leading-[0.95] tracking-[-0.025em] sm:text-7xl lg:text-[5.5rem]">Profumi arabi.<br /><em className="font-normal text-saffron">Trova il tuo.</em></h1>
-            <p className="mt-7 max-w-md text-base leading-7 text-cream/75">Oud, note dolci e accordi floreali. Scopri i nostri marchi e scegli il tuo prossimo profumo, con un consiglio se ti serve.</p>
-            <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-              <Button href="/products" className="gap-7 bg-saffron px-6 text-ink hover:bg-cream">Scopri i profumi <ArrowUpRight size={18} aria-hidden="true" /></Button>
-              <Link href="#scopri-la-tua-scia" className="focus-ring inline-flex min-h-11 items-center justify-center gap-3 px-4 text-sm font-medium text-cream/85 transition hover:text-saffron">Aiutami a scegliere <ArrowDown size={16} aria-hidden="true" /></Link>
-            </div>
-            <div className="mt-12 flex items-center gap-3 border-t border-cream/15 pt-6 text-xs text-cream/60">
-              <MapPin size={16} className="shrink-0 text-saffron" aria-hidden="true" /> Ci trovi anche in Via Farini 26/D, Bologna.
+        <div className="container relative pb-10 pt-6 sm:pt-12">
+          <div className="hero-copy flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+            <h1 id="boutique-heading" className="font-serif text-[2.6rem] leading-[0.95] tracking-[-0.025em] sm:whitespace-nowrap sm:text-6xl">Profumi arabi. <em className="block font-normal text-saffron sm:inline">Trova il tuo.</em></h1>
+            <div className="flex shrink-0 items-center gap-1 sm:gap-3">
+              <Button href="/products" className="gap-3 whitespace-nowrap bg-saffron px-4 text-ink sm:px-6 hover:bg-cream">Scopri i profumi <ArrowUpRight size={18} aria-hidden="true" /></Button>
+              <Link href="#scopri-la-tua-scia" className="focus-ring inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-3 text-sm font-medium text-cream/85 transition hover:text-saffron">Aiutami a scegliere <ArrowDown size={16} aria-hidden="true" /></Link>
             </div>
           </div>
-          {chapters.length ? <ScentDiscovery chapters={chapters} /> : <div className="relative aspect-square overflow-hidden rounded-t-[45%] bg-cream"><Image src="/brand/botanical-identity.jpg" alt="Il mondo botanico di OUDÉ" fill priority className="object-cover" /></div>}
+          {heroScents.length ? <HeroScentStage scents={heroScents} /> : <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded bg-cream"><Image src="/brand/botanical-identity.jpg" alt="Il mondo botanico di OUDÉ" fill priority className="object-cover" /></div>}
         </div>
         <div className="relative border-t border-cream/10">
           <div className="container flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-5 text-[10px] uppercase tracking-[0.22em] text-cream/45 sm:justify-between">

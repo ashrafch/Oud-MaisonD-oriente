@@ -1,6 +1,6 @@
-import Image from 'next/image';
 import { notFound } from 'next/navigation';
 import { ProductActions } from '@/components/product/product-actions';
+import { ProductScent } from '@/components/product/product-scent';
 import { ProductViewTracker } from '@/components/product/product-view-tracker';
 import { RecommendedPairings } from '@/components/storefront/recommended-pairings';
 import { StockUrgencyBadge } from '@/components/storefront/stock-urgency-badge';
@@ -32,11 +32,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
   return (
     <section className="container py-12">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(productJsonLd(product)) }} />
-      <div className="grid gap-8 lg:grid-cols-[0.9fr_1fr] lg:gap-10">
-        <div className="relative aspect-square overflow-hidden rounded border border-ink/10 bg-white">
-          <Image src={product.image} alt={product.name} fill priority className="object-cover" />
-        </div>
-        <div>
+      <ProductScent product={product}>
           <p className="text-sm font-semibold uppercase tracking-widest text-oud">{product.brand}</p>
           <ProductViewTracker product={product} />
           <div className="mt-3"><StockUrgencyBadge product={product} /></div>
@@ -53,16 +49,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
             <Info label="Durata" value={product.duration} />
             <Info label="Per chi" value={product.gender} />
           </div>
-          <div className="mt-8 rounded border border-ink/10 bg-white p-5">
-            <h2 className="font-serif text-3xl">Note olfattive</h2>
-            <dl className="mt-4 grid gap-3 text-sm">
-              <Note label="Testa" value={product.notes.top.join(', ')} />
-              <Note label="Cuore" value={product.notes.heart.join(', ')} />
-              <Note label="Fondo" value={product.notes.base.join(', ')} />
-            </dl>
-          </div>
-        </div>
-      </div>
+      </ProductScent>
       <RecommendedPairings product={product} products={allProducts} />
     </section>
   );
@@ -70,8 +57,4 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
 function Info({ label, value }: { label: string; value: string }) {
   return <div className="rounded bg-mist p-4"><p className="text-xs uppercase tracking-widest text-ink/45">{label}</p><p className="mt-1 font-semibold capitalize">{value}</p></div>;
-}
-
-function Note({ label, value }: { label: string; value: string }) {
-  return <div className="flex flex-col gap-1 border-b border-ink/8 pb-2 sm:flex-row sm:justify-between sm:gap-4"><dt className="font-semibold">{label}</dt><dd className="text-ink/65 sm:text-right">{value}</dd></div>;
 }

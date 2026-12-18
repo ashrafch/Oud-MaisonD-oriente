@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { Heart, ShoppingBag } from 'lucide-react';
 import type { Product } from '@/types/catalog';
 import { formatPrice, useCartStore } from '@/lib/cart/store';
+import { ingredientSrc, scentNotes, uniqueIngredients } from '@/lib/scent/ingredients';
 
 export function ProductCard({ product, onQuickView }: { product: Product; onQuickView?: (product: Product) => void }) {
   const addItem = useCartStore((state) => state.addItem);
   const toggleWishlist = useCartStore((state) => state.toggleWishlist);
   const wishlist = useCartStore((state) => state.wishlist);
   const isWishlisted = wishlist.includes(product.id);
+  const ingredients = uniqueIngredients(scentNotes(product.notes)).slice(0, 4);
 
   return (
     <article className="premium-card group flex h-full flex-col overflow-hidden rounded-lg border border-ink/10 bg-white transition duration-300 hover:-translate-y-1 hover:border-saffron/45 hover:shadow-soft focus-within:border-saffron/60">
@@ -18,8 +20,11 @@ export function ProductCard({ product, onQuickView }: { product: Product; onQuic
         <div className="soft-shine relative aspect-[4/5] bg-mist">
           <Image src={product.image} alt={product.name} fill sizes="(min-width: 1024px) 280px, (min-width: 640px) 45vw, 90vw" className="object-contain transition duration-500 group-hover:scale-105" unoptimized={product.image.startsWith('data:')} />
           <span className="absolute left-3 top-3 rounded bg-cream/95 px-2.5 py-1 text-xs font-semibold text-oud shadow-sm transition duration-300 group-hover:bg-saffron group-hover:text-ink">{product.intensity}</span>
-          <span className="absolute bottom-3 left-3 right-3 translate-y-3 rounded bg-ink/82 px-3 py-2 text-center text-xs font-semibold uppercase tracking-widest text-cream opacity-0 backdrop-blur transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
-            Scopri la fragranza
+          <span aria-hidden="true" className="card-scent">
+            {ingredients.map(id => (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img key={id} src={ingredientSrc(id)} alt="" width={320} height={320} loading="lazy" decoding="async" />
+            ))}
           </span>
         </div>
       </Link>
