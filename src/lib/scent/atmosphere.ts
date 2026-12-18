@@ -11,7 +11,7 @@ export type AtmosphereFrame = {
   sprayAge: number;
   /** Scorrimento laterale accumulato dal carosello. */
   flow: number;
-  /** Avanzamento della camera, 0–1. */
+  /** Uscita dalla scena con lo scorrimento, 0–1. */
   push: number;
   pointer: [number, number];
   mood: Rgb;
@@ -53,7 +53,6 @@ float dust(vec2 uv, float scale, float speed, float seed){
 }
 void main(){
   vec2 uv = (gl_FragCoord.xy - .5 * uRes) / uRes.y;
-  uv /= 1. + uPush * .35;
   vec2 view = uv + uPointer * .025;
   vec3 warm = mix(uMood, vec3(1., .86, .66), .35);
 
@@ -89,7 +88,7 @@ void main(){
   col += warm * pool * .42;
   col += warm * (dust(view, 5., .05, 2.) * .22 + dust(view, 10., .09, 9.) * .34 + dust(view, 19., .12, 17.) * .4) * (.25 + beam * 1.6);
 
-  col *= uLight;
+  col *= uLight * (1. - uPush * .55);
   col *= 1. - smoothstep(.45, 1.25, length(uv * vec2(.72, 1.))) * .75;
   col = 1. - exp(-col * 1.35);
   col += (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) * .022;

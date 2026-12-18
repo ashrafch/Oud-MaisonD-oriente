@@ -41,7 +41,6 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
   const [focus, setFocus] = useState<NoteFocus>(null);
   // Posizione di partenza, già nell'HTML; in seguito la aggiorna solo il ciclo di animazione.
   const [startStyles] = useState(() => scents.map((_, index) => slotStyle(ringOffset(index, 0, count))));
-  const section = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const word = useRef<HTMLParagraphElement>(null);
@@ -68,8 +67,8 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
   }, [active]);
 
   useEffect(() => {
-    const stageElement = stage.current, ringElement = ring.current, sectionElement = section.current;
-    if (!count || !stageElement || !ringElement || !sectionElement) return;
+    const stageElement = stage.current, ringElement = ring.current;
+    if (!count || !stageElement || !ringElement) return;
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
     const atmosphere = smoke.current ? createAtmosphere(smoke.current) : null;
@@ -77,7 +76,6 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     const moods = scents.map(scent => hexToRgb(scent.mood));
     const mood: [number, number, number] = [...moods[0]];
     const look: [number, number] = [0, 0];
-    const turns = scents.map(() => 0);
     const opened = performance.now();
     let request = 0, last = opened, litAt = 0, onScreen = true, push = 0, settled = 0, sprayed = false;
     let wide = 1, scrollSpan = 1;
@@ -110,7 +108,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
       const pointer = state.pointer ?? [0, 0];
       look[0] += (pointer[0] - look[0]) * approach(delta, 3.2);
       look[1] += (pointer[1] - look[1]) * approach(delta, 3.2);
-      const scrolled = still ? 0 : clamp((stageElement.offsetTop - sectionElement.offsetTop || -sectionElement.getBoundingClientRect().top) / scrollSpan);
+      const scrolled = still ? 0 : clamp(-stageElement.getBoundingClientRect().top / scrollSpan);
       push += (ease(scrolled) - push) * approach(delta, 9);
 
       // Apertura: palco al buio, poi una luce attraversa il vetro e il profumo si sprigiona.
@@ -131,25 +129,26 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
         slot.style.zIndex = String(style.zIndex);
         slot.style.visibility = String(style.visibility);
         if (!renderer) return;
-        const idle = (1 - Math.cos(time / 2.4)) / 2;
-        const wanted = still ? 0 : away > 0.5 ? clamp(0.5 - offset * 0.4) : state.pointer ? clamp((look[0] + 1) / 2) : idle;
-        turns[index] += (wanted - turns[index]) * approach(delta, 4.2);
-        const sheen = still ? -1 : intro < 2.4 ? -0.4 + intro * 0.8 : state.pointer ? 0.5 + look[0] * 0.75 + offset * 1.2 : ((time / 7) % 1) * 4 - 1;
-        if (away < 1.55) renderer.draw(turns[index], clamp(1 - lit + Math.min(1, away) * 0.7), sheen);
+        // La luce attraversa il vetro da sola, all'apertura e poi ogni nove secondi.
+        const sheen = still ? -1 : intro < 2.4 ? -0.4 + intro * 0.8 : (((intro - 2.4) / 9) % 1) * 5 - 3.5;
+        if (index !== nearest || away > 0.5) renderer.pause();
+        if (away < 1.55) renderer.draw(clamp(1 - lit + Math.min(1, away) * 0.7), sheen);
         if (away > 2.2) renderer.release();
       });
 
       // Si scarica la rotazione solo del flacone su cui ci si ferma davvero.
       settled = Math.abs(state.target - state.position) < 0.04 ? settled + delta : 0;
-      if (settled > 0.18 && !still && !saveData) renderers.current.get(scents[nearest].slug)?.load();
+      if (settled > 0.18 && !still && !saveData) renderers.current.get(scents[nearest].slug)?.play();
 
       const slide = state.position - Math.round(state.position);
       if (!still) {
         burst.current?.step({ delta, time, spread: sprayed ? clamp(1.12 - Math.abs(slide) * 3.2) : 0, push, pointer: look });
-        const zoom = 1.1 - ease(intro / 2.8) * 0.1 + push * 0.42;
-        ringElement.style.transform = `translate3d(${(look[0] * -10).toFixed(2)}px,${(push * 5).toFixed(2)}%,0) rotateX(${(look[1] * -1.6).toFixed(2)}deg) rotateY(${(look[0] * 2.6).toFixed(2)}deg) scale(${zoom.toFixed(4)})`;
+        // Scorrendo la scena arretra e si spegne: non deve mai ingombrare i contenuti che seguono.
+        const zoom = 1.1 - ease(intro / 2.8) * 0.1 - push * 0.12;
+        ringElement.style.transform = `translate3d(0,${(push * 14).toFixed(2)}%,0) scale(${zoom.toFixed(4)})`;
+        ringElement.style.opacity = (1 - push * 0.75).toFixed(3);
         if (word.current) {
-          word.current.style.transform = `translate3d(${(look[0] * 22 - slide * wide * 0.5).toFixed(2)}px,${(push * -60).toFixed(1)}px,0) scale(${(1 + push * 0.25).toFixed(3)})`;
+          word.current.style.transform = `translate3d(${(look[0] * 22 - slide * wide * 0.5).toFixed(2)}px,${(push * 70).toFixed(1)}px,0)`;
           word.current.style.opacity = (clamp(1 - Math.abs(slide) * 2.4) * lit * (1 - push)).toFixed(3);
         }
         stageElement.style.setProperty('--push', push.toFixed(3));
@@ -171,7 +170,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     const resize = new ResizeObserver(() => {
       const { clientWidth: width, clientHeight: height } = stageElement;
       wide = width;
-      scrollSpan = Math.max(sectionElement.offsetHeight - height, 1) > 80 ? sectionElement.offsetHeight - height : height * 0.9;
+      scrollSpan = height * 0.9;
       atmosphere?.resize(width, height);
       const field = ringElement.querySelector<HTMLElement>('.scent-burst');
       if (field) burst.current?.resize(field.clientWidth, field.clientHeight);
@@ -180,7 +179,9 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     resize.observe(stageElement);
     const visibility = new IntersectionObserver(([entry]) => {
       onScreen = entry.isIntersecting;
-      if (onScreen) wake(); else cancelAnimationFrame(request);
+      if (onScreen) { wake(); return; }
+      cancelAnimationFrame(request);
+      renderers.current.forEach(renderer => renderer.pause());
     });
     visibility.observe(stageElement);
     if (still) ringElement.addEventListener('load', wake, true);
@@ -249,7 +250,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
   };
 
   return (
-    <div ref={section} className="cine">
+    <div className="cine">
       <div ref={stage} className="cine-stage" onPointerMove={onLook} onPointerLeave={() => { scene.current.pointer = null; }}>
         <canvas ref={smoke} aria-hidden="true" className="cine-smoke" />
         <div className="container cine-top">{children}</div>

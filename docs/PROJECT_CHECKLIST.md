@@ -4,8 +4,8 @@ Ultimo aggiornamento: 20/11/2026
 
 ## Esperienza cinematografica (18/12/2026, branch `feat/hero-cinematic`)
 
-- [x] Hero a tutto schermo: fumo e luce in WebGL, apertura dal buio, carosello con inerzia, camera che avanza con lo scorrimento.
-- [x] Flaconi a 36 fotogrammi con riflesso a terra; la rotazione si scarica solo per il profumo su cui ci si ferma.
+- [x] Hero a tutto schermo: fumo e luce in WebGL, apertura dal buio, carosello con inerzia; scorrendo la scena arretra e si spegne, senza bloccare la pagina.
+- [x] Flaconi con rotazione automatica e continua (video a 60 fps con trasparenza, indipendente dal mouse) e riflesso a terra; si scarica solo per il profumo su cui ci si ferma.
 - [x] Card dei profumi con la foto reale a tutta larghezza, ingredienti animati e luce che segue il mouse; tolti archi e fondi neutri.
 - [x] Pulsanti, filtri, campi e riquadri unificati (`btn`, `chip`, `icon-btn`, `field`, `surface` in `globals.css`).
 - [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.

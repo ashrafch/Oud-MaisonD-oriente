@@ -1,7 +1,6 @@
 import type { Product } from '@/types/catalog';
 import { scentNotes, type ScentNote } from './ingredients';
 
-export const HERO_FRAME_COUNT = 36;
 const HERO_LIMIT = 6;
 
 // Flaconi con una rotazione già prodotta in /public/scent/bottles/<slug>.
@@ -37,4 +36,4 @@ export function selectHeroScents(products: Product[]): HeroScent[] {
 export const hasTurntable = (slug: string) => slug in heroBottles;
 export const scentMood = (slug: string) => heroBottles[slug]?.mood ?? '#c98a4a';
 export const bottlePoster = (slug: string) => `/scent/bottles/${slug}/poster.webp`;
-export const bottleSheet = (slug: string) => `/scent/bottles/${slug}/turn.webp`;
+export const bottleTurn = (slug: string) => `/scent/bottles/${slug}/turn.mp4`;

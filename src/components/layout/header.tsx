@@ -54,7 +54,7 @@ export function Header() {
         className={cn(
           'fixed inset-x-0 top-0 z-50 border-b transition-all duration-300',
           onStage
-            ? cn('border-transparent text-cream', isScrolled && 'bg-[#1d0806]/85 backdrop-blur-md xl:bg-transparent xl:backdrop-blur-none')
+            ? cn('border-transparent text-cream', isScrolled && 'bg-[#1d0806]/85 backdrop-blur-md')
             : isScrolled
             ? 'border-ink/10 bg-cream/95 shadow-[0_8px_30px_rgba(23,20,18,0.06)] backdrop-blur-md'
             : 'border-ink/10 bg-cream'
