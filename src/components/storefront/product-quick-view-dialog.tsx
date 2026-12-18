@@ -11,14 +11,14 @@ export function ProductQuickViewDialog({ product, onClose }: { product?: Product
   if (!product) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4">
-      <div className="max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded border border-ink/10 bg-cream shadow-soft">
+    <div className="fixed inset-0 z-50 grid place-items-center bg-[#1d0806]/70 p-4 backdrop-blur-sm">
+      <div className="max-h-[92svh] w-full max-w-4xl overflow-y-auto rounded-[24px] bg-cream shadow-soft">
         <div className="flex items-center justify-between border-b border-ink/10 p-4">
           <p className="font-serif text-2xl">Anteprima prodotto</p>
-          <button aria-label="Chiudi anteprima" className="rounded p-2 hover:bg-mist" onClick={onClose}><X size={20} /></button>
+          <button aria-label="Chiudi anteprima" className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
         <div className="grid gap-6 p-5 md:grid-cols-[0.9fr_1fr]">
-          <div className="relative min-h-80 overflow-hidden rounded bg-white">
+          <div className="relative min-h-80 overflow-hidden rounded-[18px] bg-[#230b08]">
             <Image src={product.image} alt={product.name} fill className="object-cover" unoptimized={product.image.startsWith('data:')} />
           </div>
           <div>

@@ -175,7 +175,7 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
   if (!items.length) {
     return (
       <section className="container py-12">
-        <div className="rounded border border-dashed border-ink/20 bg-white p-10 text-center">
+        <div className="surface p-10 text-center">
           <h1 className="font-serif text-4xl sm:text-5xl">Nessun prodotto da ordinare</h1>
           <p className="mt-3 text-ink/60">Scegli un profumo dal catalogo per proseguire.</p>
         </div>
@@ -186,10 +186,10 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
   return (
     <section className="container py-12">
       <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <form onSubmit={submitOrder} className="rounded border border-ink/10 bg-white p-6 sm:p-8">
+        <form onSubmit={submitOrder} className="surface p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-oud">Il tuo ordine</p>
           <h1 className="mt-3 font-serif text-4xl sm:text-5xl">Dove spediamo?</h1>
-          <div className="mt-5 rounded border border-saffron/25 bg-saffron/10 p-4 text-sm leading-6 text-ink/70">
+          <div className="mt-5 rounded-2xl border border-saffron/25 bg-saffron/10 p-4 text-sm leading-6 text-ink/70">
             Inserisci i tuoi dati e scegli come pagare. Se hai bisogno di assistenza, puoi inviare una richiesta alla boutique.
           </div>
           <div className="mt-8 grid gap-4 sm:grid-cols-2">
@@ -201,14 +201,14 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
             <Field label="Città" value={customer.city} onChange={(value) => updateField('city', value)} />
             <label className="grid gap-2 sm:col-span-2">
               <span className="text-sm font-semibold">Note per la boutique</span>
-              <textarea value={customer.notes} onChange={(event) => updateField('notes', event.target.value)} className="min-h-28 rounded border border-ink/12 px-3 py-2 text-sm" />
+              <textarea value={customer.notes} onChange={(event) => updateField('notes', event.target.value)} className="field min-h-28" />
             </label>
           </div>
-          <button className="mt-8 min-h-12 w-full rounded bg-oud px-5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" disabled={!isValid || isSubmitting || paymentMethod === 'paypal'}>
+          <button className="btn btn-primary mt-8 w-full" disabled={!isValid || isSubmitting || paymentMethod === 'paypal'}>
             {paymentMethod === 'paypal' ? 'Continua con il pulsante PayPal' : paymentMethod === 'stripe' ? isSubmitting ? 'Apertura pagamento...' : 'Paga ora con carta' : isSubmitting ? 'Invio richiesta...' : 'Invia richiesta assistita'}
           </button>
         </form>
-        <aside className="h-fit rounded border border-ink/10 bg-white p-6">
+        <aside className="h-fit surface p-6">
           <div className="flex items-center gap-2 text-sage"><ShieldCheck size={20} /><span className="text-sm font-semibold">Pagamento protetto</span></div>
           <p className="mt-4 font-serif text-3xl">Riepilogo</p>
           <div className="mt-5 grid gap-3 text-sm">
@@ -221,12 +221,12 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
             <div className="flex justify-between"><span>Spedizione</span><span>{totals.shipping ? formatPrice(totals.shipping) : 'Gratis'}</span></div>
             <div className="flex justify-between text-lg font-semibold"><span>Totale</span><span>{formatPrice(totals.total)}</span></div>
           </div>
-          <div className="mt-5 rounded bg-mist p-3 text-xs leading-5 text-ink/60">
+          <div className="mt-5 rounded-2xl bg-mist p-3 text-xs leading-5 text-ink/60">
             <p className="flex items-center gap-2 font-semibold text-ink"><MessageCircle size={15} /> Preparazione dell’ordine</p>
             <p className="mt-1">Prepariamo gli ordini dopo la conferma del pagamento. Per una richiesta assistita, ti contattiamo prima di procedere.</p>
           </div>
 
-          <div className="mt-5 rounded border border-ink/10 bg-white p-4">
+          <div className="mt-5 surface p-4">
             <p className="flex items-center gap-2 text-sm font-semibold"><CreditCard size={17} /> Come preferisci pagare?</p>
             <div className="mt-3 grid gap-2">
               <PaymentChoice
@@ -277,7 +277,7 @@ function PaymentChoice({
   onChange: () => void;
 }) {
   return (
-    <label className={`flex gap-3 rounded border p-3 text-sm transition ${checked ? 'border-oud/35 bg-oud/8' : 'border-ink/10 bg-white'} ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-mist'}`}>
+    <label className={`flex gap-3 rounded-2xl border p-4 text-sm transition ${checked ? 'border-oud/35 bg-oud/8' : 'border-ink/10 bg-white'} ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-mist'}`}>
       <input type="radio" checked={checked} disabled={disabled} onChange={onChange} className="mt-1" />
       <span>
         <span className="block font-semibold">{label}</span>
@@ -291,7 +291,7 @@ function Field({ label, value, onChange, type = 'text', className = '' }: { labe
   return (
     <label className={`grid gap-2 ${className}`}>
       <span className="text-sm font-semibold">{label}</span>
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="min-h-11 rounded border border-ink/12 px-3 text-sm" />
+      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="field" />
     </label>
   );
 }

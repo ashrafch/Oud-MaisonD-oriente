@@ -51,19 +51,18 @@ export function ProductCatalogClient({ initialProducts, initialCategories }: Pro
           <p className="text-sm font-semibold uppercase tracking-widest text-oud">Catalogo</p>
           <h1 className="mt-2 font-serif text-4xl sm:text-5xl">Profumi arabi selezionati</h1>
         </div>
-        <input aria-label="Cerca nel catalogo" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cerca un profumo, un marchio o una nota" className="min-h-11 w-full rounded border border-ink/12 bg-white px-4 text-sm md:max-w-sm" />
+        <input aria-label="Cerca nel catalogo" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cerca un profumo, un marchio o una nota" className="field w-full md:max-w-sm" />
       </div>
-      <div className="mt-8 grid gap-6 lg:grid-cols-[240px_1fr] lg:gap-8">
-        <aside className="rounded border border-ink/10 bg-white p-5">
-          <p className="font-semibold">Filtri</p>
-          <div className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3 lg:grid-cols-1">
+      <div className="mt-8 grid gap-8">
+        <aside aria-label="Filtri" className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap gap-2">
             {initialCategories.map((category) => (
-              <label key={category.slug} className="flex items-center gap-2">
-                <input checked={selectedCategories.includes(category.slug)} onChange={() => toggleCategory(category.slug)} type="checkbox" /> {category.name}
+              <label key={category.slug} className="chip">
+                <input className="sr-only" checked={selectedCategories.includes(category.slug)} onChange={() => toggleCategory(category.slug)} type="checkbox" /> {category.name}
               </label>
             ))}
           </div>
-          <select aria-label="Ordina i prodotti" value={sort} onChange={(event) => setSort(event.target.value)} className="mt-5 min-h-11 w-full rounded border border-ink/12 bg-cream px-3 text-sm">
+          <select aria-label="Ordina i prodotti" value={sort} onChange={(event) => setSort(event.target.value)} className="field w-full sm:w-56">
             <option value="recommended">Ordina: consigliati</option>
             <option value="price-asc">Prezzo crescente</option>
             <option value="price-desc">Prezzo decrescente</option>
@@ -72,11 +71,11 @@ export function ProductCatalogClient({ initialProducts, initialCategories }: Pro
           </select>
         </aside>
         {visibleProducts.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {visibleProducts.map((product) => <ProductCard key={product.id} product={product} onQuickView={setQuickViewProduct} />)}
           </div>
         ) : (
-          <div className="rounded border border-dashed border-ink/20 bg-white p-10 text-center">
+          <div className="surface p-10 text-center">
             <p className="font-serif text-3xl">Nessun profumo trovato</p>
             <p className="mt-2 text-sm text-ink/60">Prova a togliere un filtro o cercare una nota olfattiva diversa.</p>
           </div>

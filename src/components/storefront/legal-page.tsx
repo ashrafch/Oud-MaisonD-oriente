@@ -16,7 +16,7 @@ export function LegalPage({ content }: { content: LegalPageContent }) {
   return (
     <section className="container py-12 sm:py-16">
       <div className="grid gap-10 lg:grid-cols-[260px_1fr]">
-        <aside className="h-fit rounded border border-ink/10 bg-white p-5">
+        <aside className="h-fit surface p-5">
           <p className="text-sm font-semibold uppercase tracking-widest text-oud">Informazioni</p>
           <nav className="mt-4 grid gap-2 text-sm font-semibold text-ink/65">
             <Link href="/terms">Termini</Link>
@@ -27,7 +27,7 @@ export function LegalPage({ content }: { content: LegalPageContent }) {
             <Link href="/contact">Contatti</Link>
           </nav>
         </aside>
-        <article className="rounded border border-ink/10 bg-white p-6 sm:p-8">
+        <article className="surface p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-widest text-oud">Ultimo aggiornamento: {content.updatedAt}</p>
           <h1 className="mt-3 font-serif text-4xl sm:text-5xl">{content.title}</h1>
           <p className="mt-5 max-w-3xl leading-7 text-ink/68">{content.intro}</p>

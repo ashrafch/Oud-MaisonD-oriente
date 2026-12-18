@@ -2,21 +2,21 @@ import type { CSSProperties } from 'react';
 import { ingredientSrc, uniqueIngredients, type IngredientId, type ScentNote } from '@/lib/scent/ingredients';
 import { cn } from '@/lib/utils/cn';
 
-type Slot = { x: number; y: number; size: number; turn: number; back?: boolean };
+type Slot = { x: number; y: number; size: number; turn: number; depth: number; back?: boolean };
 
 // Posizioni in percentuale del palco, centrate sul flacone. Il centro resta libero
 // per non coprire mai l'etichetta.
 const slots: Slot[] = [
-  { x: -36, y: -22, size: 25, turn: -14 },
-  { x: 37, y: -12, size: 24, turn: 16 },
-  { x: -39, y: 17, size: 26, turn: 10 },
-  { x: 35, y: 24, size: 27, turn: -12 },
-  { x: -23, y: -40, size: 17, turn: 22, back: true },
-  { x: 25, y: -38, size: 18, turn: -20, back: true },
-  { x: -24, y: 39, size: 19, turn: -8 },
-  { x: 20, y: 42, size: 17, turn: 18 },
-  { x: -46, y: -3, size: 13, turn: 30, back: true },
-  { x: 47, y: 6, size: 13, turn: -28, back: true }
+  { x: -36, y: -22, size: 25, turn: -14, depth: 0.8 },
+  { x: 37, y: -12, size: 24, turn: 16, depth: 1 },
+  { x: -39, y: 7, size: 26, turn: 10, depth: 1.15 },
+  { x: 35, y: 17, size: 27, turn: -12, depth: 1.3 },
+  { x: -23, y: -40, size: 17, turn: 22, depth: 0.35, back: true },
+  { x: 25, y: -38, size: 18, turn: -20, depth: 0.4, back: true },
+  { x: -24, y: 39, size: 19, turn: -8, depth: 1.4 },
+  { x: 20, y: 42, size: 17, turn: 18, depth: 1.2 },
+  { x: -46, y: -3, size: 13, turn: 30, depth: 0.25, back: true },
+  { x: 47, y: 6, size: 13, turn: -28, depth: 0.2, back: true }
 ];
 
 function fillSlots(ids: IngredientId[]): IngredientId[] {
@@ -45,7 +45,7 @@ export function ScentBurst({ notes, focus, plane, className }: ScentBurstProps) 
           '--y': slot.y,
           '--size': slot.size,
           '--turn': `${slot.turn}deg`,
-          '--delay': `${index * 70}ms`
+          '--depth': slot.depth
         } as CSSProperties;
         return (
           <span key={`${id}-${index}`} className="scent-bit" data-state={state} style={style}>

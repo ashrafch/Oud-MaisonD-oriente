@@ -41,7 +41,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
           <div className="mt-6 flex flex-wrap items-center gap-3">
             <span className="text-2xl font-semibold sm:text-3xl">{formatPrice(product.price)}</span>
             {product.compareAtPrice ? <span className="text-lg text-ink/40 line-through">{formatPrice(product.compareAtPrice)}</span> : null}
-            <span className="rounded bg-sage/12 px-3 py-1 text-sm font-semibold text-sage">{product.stock > 0 ? 'Disponibile' : 'Esaurito'}</span>
+            <span className="rounded-full bg-sage/12 px-3 py-1 text-sm font-semibold text-sage">{product.stock > 0 ? 'Disponibile' : 'Esaurito'}</span>
           </div>
           <ProductActions product={product} />
           <div className="mt-8 grid gap-3 sm:grid-cols-3">
@@ -56,5 +56,5 @@ export default async function ProductPage({ params }: ProductPageProps) {
 }
 
 function Info({ label, value }: { label: string; value: string }) {
-  return <div className="rounded bg-mist p-4"><p className="text-xs uppercase tracking-widest text-ink/45">{label}</p><p className="mt-1 font-semibold capitalize">{value}</p></div>;
+  return <div className="surface p-4"><p className="text-xs uppercase tracking-widest text-ink/45">{label}</p><p className="mt-1 font-semibold capitalize">{value}</p></div>;
 }

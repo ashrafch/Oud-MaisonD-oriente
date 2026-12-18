@@ -123,7 +123,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
   }, [answers, answered]);
 
   return (
-    <section className="bg-white py-12 sm:py-14">
+    <section className="bg-mist py-12 sm:py-14">
       <div className="container">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -135,7 +135,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
           {answered ? (
             <button
               onClick={() => setAnswers({})}
-              className="inline-flex items-center gap-2 self-start rounded border border-ink/12 px-4 py-2 text-sm font-semibold text-ink/70 transition hover:bg-mist sm:self-auto"
+              className="btn btn-outline self-start sm:self-auto"
             >
               <RotateCcw size={15} /> Ricomincia
             </button>
@@ -143,7 +143,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
         </div>
 
         <div className="mt-8 grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-10">
-          <div className="rounded-2xl border border-saffron/18 bg-cream/70 p-5 shadow-sm sm:p-6">
+          <div className="surface p-5 sm:p-6">
             <div className="mb-4 flex items-center justify-between">
               <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">Le tue preferenze</p>
               <span className="text-xs font-semibold text-oud">{answeredCount}/4</span>
@@ -160,11 +160,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
                       <button
                         aria-pressed={answers[question.key as keyof Answers] === option.value}
                         key={option.value}
-                        className={`min-h-10 rounded-full border px-4 text-sm font-semibold transition ${
-                          answers[question.key as keyof Answers] === option.value
-                            ? 'border-oud bg-oud text-white shadow-sm'
-                            : 'border-ink/12 bg-white hover:border-oud/35 hover:bg-mist'
-                        }`}
+                        className="chip"
                         onClick={() => setAnswers((current) => ({ ...current, [question.key]: option.value }))}
                       >
                         {option.label}
@@ -178,7 +174,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
 
           <div>
             {answered ? (
-              <div className="mb-5 flex items-start gap-3 rounded-2xl border border-oud/15 bg-oud/[0.04] p-4 sm:p-5">
+              <div className="mb-5 flex items-start gap-3 surface p-4 sm:p-5">
                 <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-oud/10 text-oud"><Wand2 size={18} /></span>
                 <div>
                   <p className="font-serif text-xl text-ink sm:text-2xl">I profumi da considerare</p>
@@ -194,7 +190,7 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
             {results.length ? (
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
                 {results.map(({ product, affinity }, index) => (
-                  <div key={product.id} className="relative">
+                  <div key={product.id} className="relative flex flex-col">
                     {affinity !== null ? (
                       <span
                         className={`absolute -top-2 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
@@ -204,14 +200,14 @@ export function FragranceFinderQuiz({ products }: { products: Product[] }) {
                         {index === 0 ? 'Da provare' : 'Un’alternativa'}
                       </span>
                     ) : null}
-                    <div className={affinity !== null ? 'pt-2' : ''}>
+                    <div className={`grid flex-1 ${affinity !== null ? 'pt-2' : ''}`}>
                       <ProductCard product={product} />
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="rounded-2xl border border-dashed border-ink/20 bg-cream/60 p-8 text-center text-sm text-ink/60">
+              <div className="surface p-8 text-center text-sm text-ink/60">
                 Nessun profumo da suggerire al momento. Prova il catalogo o chiedici un consiglio.
               </div>
             )}

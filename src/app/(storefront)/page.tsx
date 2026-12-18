@@ -9,7 +9,10 @@ import { HeroScentStage } from '@/components/storefront/hero-scent-stage';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/product/product-card';
 import { selectHeroScents } from '@/lib/scent/hero';
+import { ingredientSrc, type IngredientId } from '@/lib/scent/ingredients';
 import { getSupabaseCategories, getSupabaseProducts } from '@/lib/supabase/catalog';
+
+const categoryNotes: Record<string, IngredientId> = { uomo: 'leather', donna: 'rose', unisex: 'amber', oud: 'oud', gourmand: 'praline', 'set-regalo': 'orchid', casa: 'incense' };
 
 const benefits = [
   { icon: Truck, label: 'A casa o in boutique', detail: 'Spedizione e ritiro a Bologna' },
@@ -25,18 +28,16 @@ export default async function HomePage() {
 
   return (
     <BoutiqueMotion>
-      <section className="boutique-hero relative overflow-hidden text-cream" aria-labelledby="boutique-heading">
-        <div className="hero-contours" aria-hidden="true" />
-        <div className="container relative pb-10 pt-6 sm:pt-12">
-          <div className="hero-copy flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <h1 id="boutique-heading" className="font-serif text-[2.6rem] leading-[0.95] tracking-[-0.025em] sm:whitespace-nowrap sm:text-6xl">Profumi arabi. <em className="block font-normal text-saffron sm:inline">Trova il tuo.</em></h1>
+      <section className="boutique-hero relative text-cream" aria-labelledby="boutique-heading">
+        <HeroScentStage scents={heroScents}>
+          <div className="hero-copy flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h1 id="boutique-heading" className="font-serif text-[2.1rem] leading-none tracking-[-0.025em] sm:whitespace-nowrap sm:text-4xl">Profumi arabi. <em className="block font-normal text-saffron sm:inline">Trova il tuo.</em></h1>
             <div className="flex shrink-0 items-center gap-1 sm:gap-3">
-              <Button href="/products" className="gap-3 whitespace-nowrap bg-saffron px-4 text-ink sm:px-6 hover:bg-cream">Scopri i profumi <ArrowUpRight size={18} aria-hidden="true" /></Button>
+              <Button href="/products" variant="gold" className="whitespace-nowrap">Scopri i profumi <ArrowUpRight size={18} aria-hidden="true" /></Button>
               <Link href="#scopri-la-tua-scia" className="focus-ring inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-3 text-sm font-medium text-cream/85 transition hover:text-saffron">Aiutami a scegliere <ArrowDown size={16} aria-hidden="true" /></Link>
             </div>
           </div>
-          {heroScents.length ? <HeroScentStage scents={heroScents} /> : <div className="relative mt-10 aspect-[16/9] overflow-hidden rounded bg-cream"><Image src="/brand/botanical-identity.jpg" alt="Il mondo botanico di OUDÉ" fill priority className="object-cover" /></div>}
-        </div>
+        </HeroScentStage>
         <div className="relative border-t border-cream/10">
           <div className="container flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-5 text-[10px] uppercase tracking-[0.22em] text-cream/45 sm:justify-between">
             <span className="text-saffron/80">I nostri marchi</span>
@@ -60,13 +61,15 @@ export default async function HomePage() {
       <section className="container py-12 sm:py-16" aria-labelledby="universi-heading">
         <div className="mb-8 flex items-end justify-between gap-5" data-reveal><div><p className="boutique-eyebrow">Esplora il catalogo</p><h2 id="universi-heading" className="mt-3 font-serif text-4xl sm:text-5xl">Da dove vuoi iniziare?</h2></div><span className="hidden font-serif text-5xl italic text-oud/20 sm:block" aria-hidden="true">O.</span></div>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => <Link key={category.slug} href={`/categories/${category.slug}`} className={`universe-card focus-ring group ${index === 0 ? 'universe-card-featured' : ''}`} data-reveal><div className="flex items-start justify-between"><span className="text-[10px] tracking-widest opacity-45">0{index + 1}</span><ArrowUpRight size={20} strokeWidth={1.25} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" aria-hidden="true" /></div><div className="mt-8"><h3 className="font-serif text-3xl">{category.name}</h3><p className="mt-2 max-w-xs text-sm leading-6 opacity-65">{category.description}</p></div><span className="mt-6 block text-[10px] font-semibold uppercase tracking-[0.18em]">Scopri i prodotti</span></Link>)}
+          {categories.map((category, index) => <Link key={category.slug} href={`/categories/${category.slug}`} className={`universe-card focus-ring group ${index === 0 ? 'universe-card-featured' : ''}`} data-reveal>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={ingredientSrc(categoryNotes[category.slug] ?? 'amber')} alt="" width={320} height={320} loading="lazy" className="universe-card-note" /><div className="relative flex justify-end"><ArrowUpRight size={20} strokeWidth={1.25} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" aria-hidden="true" /></div><div className="relative mt-8 max-w-[62%]"><h3 className="font-serif text-3xl">{category.name}</h3><p className="mt-2 text-sm leading-6 opacity-65">{category.description}</p></div><span className="relative mt-6 block text-sm font-semibold">Scopri i prodotti</span></Link>)}
         </div>
       </section>
 
       <section className="my-6 overflow-hidden bg-mist" aria-labelledby="rituale-heading">
         <div className="container grid gap-8 py-14 sm:py-20 lg:grid-cols-[.9fr_1fr] lg:gap-20">
-          <div className="relative min-h-80 overflow-hidden rounded-t-[160px] border border-ink/10 sm:min-h-[440px]" data-reveal><Image src="/brand/botanical-identity.jpg" alt="Botanica e dettagli dell'identità OUDÉ Maison D'Oriente" fill sizes="(min-width:1024px) 40vw, 100vw" className="object-cover" /></div>
+          <div className="relative min-h-80 overflow-hidden rounded-[24px] sm:min-h-[440px]" data-reveal><Image src="/brand/botanical-identity.jpg" alt="Botanica e dettagli dell'identità OUDÉ Maison D'Oriente" fill sizes="(min-width:1024px) 40vw, 100vw" className="object-cover" /></div>
           <div className="self-center" data-reveal><p className="boutique-eyebrow">La boutique a Bologna</p><h2 id="rituale-heading" className="mt-4 max-w-lg font-serif text-4xl leading-[1.05] sm:text-6xl">Il profumo,<br /><em className="font-normal text-oud">anche dal vivo.</em></h2><p className="mt-6 max-w-lg text-base leading-8 text-ink/65">Vuoi provare una fragranza prima di sceglierla? Ti aspettiamo in Via Farini 26/D a Bologna.</p><Link href="/about" className="boutique-text-link mt-8">Conosci la boutique <ArrowRight size={17} aria-hidden="true" /></Link></div>
         </div>
       </section>
@@ -76,7 +79,7 @@ export default async function HomePage() {
       <RecentlyViewedProducts />
 
       <section className="container py-12 sm:py-20" data-reveal>
-        <div className="boutique-concierge flex flex-col gap-8 px-6 py-10 sm:px-12 lg:flex-row lg:items-center lg:justify-between"><div><p className="boutique-eyebrow">Un consiglio dalla boutique</p><h2 className="mt-3 font-serif text-4xl sm:text-5xl">Cerchi un profumo<br />o un regalo?</h2><p className="mt-4 max-w-xl text-sm leading-7 text-ink/60">Dicci quali note ti piacciono e quanto vuoi spendere. Ti aiutiamo a scegliere.</p></div><Button href="/contact" variant="secondary" className="shrink-0 gap-6 border-oud/20 bg-transparent">Contattaci <MessageCircle size={18} aria-hidden="true" /></Button></div>
+        <div className="boutique-concierge flex flex-col gap-8 px-6 py-10 sm:px-12 lg:flex-row lg:items-center lg:justify-between"><div><p className="boutique-eyebrow">Un consiglio dalla boutique</p><h2 className="mt-3 font-serif text-4xl sm:text-5xl">Cerchi un profumo<br />o un regalo?</h2><p className="mt-4 max-w-xl text-sm leading-7 text-ink/60">Dicci quali note ti piacciono e quanto vuoi spendere. Ti aiutiamo a scegliere.</p></div><Button href="/contact" className="shrink-0">Contattaci <MessageCircle size={18} aria-hidden="true" /></Button></div>
       </section>
     </BoutiqueMotion>
   );

@@ -18,14 +18,14 @@ export function Toast() {
   const Icon = toast.tone === 'warning' ? AlertTriangle : toast.tone === 'info' ? Info : CheckCircle2;
 
   return (
-    <div className="fixed right-4 top-24 z-50 w-[calc(100%-32px)] max-w-sm rounded border border-ink/10 bg-white p-4 shadow-soft">
+    <div className="fixed right-4 top-24 z-50 w-[calc(100%-32px)] max-w-sm surface p-4 shadow-soft">
       <div className="flex gap-3">
         <Icon className="mt-0.5 shrink-0 text-oud" size={20} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{toast.title}</p>
           {toast.description ? <p className="mt-1 text-sm text-ink/60">{toast.description}</p> : null}
         </div>
-        <button aria-label="Chiudi notifica" className="rounded p-1 hover:bg-mist" onClick={dismissToast}>
+        <button aria-label="Chiudi notifica" className="icon-btn" onClick={dismissToast}>
           <X size={16} />
         </button>
       </div>

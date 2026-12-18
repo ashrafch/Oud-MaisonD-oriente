@@ -66,9 +66,8 @@ export function BundleBuilder({ products }: { products: Product[] }) {
               <button
                 key={t.key}
                 onClick={() => setTab(t.key)}
-                className={`min-h-9 rounded-full border px-4 text-sm font-semibold transition ${
-                  tab === t.key ? 'border-oud bg-oud text-white shadow-sm' : 'border-ink/12 bg-white text-ink/70 hover:border-oud/35 hover:bg-mist'
-                }`}
+                aria-pressed={tab === t.key}
+                className="chip"
               >
                 {t.label}
               </button>
@@ -82,11 +81,11 @@ export function BundleBuilder({ products }: { products: Product[] }) {
                 <button
                   key={product.id}
                   onClick={() => toggle(product.id)}
-                  className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
-                    isSelected ? 'border-oud bg-oud/8 shadow-sm' : 'border-ink/10 bg-white hover:border-saffron/40 hover:bg-mist'
+                  className={`flex items-center gap-3 rounded-[18px] border p-2.5 text-left transition duration-300 hover:-translate-y-0.5 ${
+                    isSelected ? 'border-oud bg-oud/8 shadow-sm' : 'border-oud/15 bg-[#fffdf9] hover:border-saffron'
                   }`}
                 >
-                  <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-mist">
+                  <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#230b08]">
                     <Image src={product.image} alt={product.name} fill sizes="56px" className="object-cover" unoptimized={product.image.startsWith('data:')} />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -104,7 +103,7 @@ export function BundleBuilder({ products }: { products: Product[] }) {
         </div>
 
         <aside className="lg:sticky lg:top-28 lg:self-start">
-          <div className="rounded-2xl border border-saffron/25 bg-[linear-gradient(150deg,#fffaf2_0%,#ffffff_60%,#f4efe6_100%)] p-5 shadow-sm">
+          <div className="surface p-6">
             <p className="font-serif text-2xl">La tua selezione</p>
             {selectedProducts.length ? (
               <ul className="mt-4 grid max-h-48 gap-2 overflow-y-auto pr-1">
@@ -132,7 +131,7 @@ export function BundleBuilder({ products }: { products: Product[] }) {
             <button
               onClick={addBundle}
               disabled={selectedProducts.length < 2}
-              className="mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-oud px-5 text-sm font-semibold text-white transition hover:bg-bark disabled:cursor-not-allowed disabled:bg-ink/20"
+              className="btn btn-primary mt-4 w-full"
             >
               <Plus size={18} /> Aggiungi al carrello
             </button>

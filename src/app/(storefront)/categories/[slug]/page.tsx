@@ -31,7 +31,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           {items.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       ) : (
-        <div className="mt-8 rounded border border-ink/10 bg-white p-6">
+        <div className="mt-8 surface p-6">
           <p className="text-sm text-ink/65">Al momento non ci sono prodotti in questa categoria.</p>
           <Link href="/products" className="boutique-text-link mt-3">Scopri tutti i profumi</Link>
         </div>

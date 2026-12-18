@@ -1,116 +1,317 @@
 'use client';
 
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { BottleTurntable } from '@/components/storefront/bottle-turntable';
 import { NotePyramid, type NoteFocus } from '@/components/storefront/note-pyramid';
 import { ScentBurst } from '@/components/storefront/scent-burst';
 import { formatPrice } from '@/lib/cart/store';
+import { createAtmosphere, hexToRgb } from '@/lib/scent/atmosphere';
+import type { BottleRenderer } from '@/lib/scent/bottle-renderer';
+import { BurstMotion } from '@/lib/scent/burst-motion';
 import type { HeroScent } from '@/lib/scent/hero';
 
-const SWIPE_THRESHOLD = 48;
+const mod = (value: number, count: number) => ((value % count) + count) % count;
+const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
+const ease = (value: number) => { const t = clamp(value); return t * t * (3 - 2 * t); };
+const approach = (delta: number, speed: number) => 1 - Math.exp(-delta * speed);
 
-// Distanza circolare dal flacone attivo: -1 a sinistra, 0 al centro, 1 a destra.
-function ringOffset(index: number, active: number, count: number) {
-  const raw = (index - active + count) % count;
+// Distanza circolare e continua dal centro: -1 a sinistra, 0 al centro, 1 a destra.
+function ringOffset(index: number, position: number, count: number) {
+  const raw = mod(index - position, count);
   return raw > count / 2 ? raw - count : raw;
 }
 
-export function HeroScentStage({ scents }: { scents: HeroScent[] }) {
+function slotStyle(offset: number): CSSProperties {
+  const near = clamp(Math.abs(offset), 0, 2);
+  const angle = clamp(offset, -2, 2) * 0.82;
+  return {
+    transform: `translate3d(${(-50 + Math.sin(angle) * 176).toFixed(2)}%,0,${((Math.cos(angle) - 1) * 620).toFixed(1)}px) rotateY(${(offset * -34).toFixed(2)}deg)`,
+    opacity: Number((near < 1 ? 1 : Math.max(0, 1 - (near - 1) * 1.9)).toFixed(3)),
+    zIndex: 10 - Math.round(near * 4),
+    visibility: near > 1.55 ? 'hidden' : 'visible'
+  };
+}
+
+export function HeroScentStage({ scents, children }: { scents: HeroScent[]; children: ReactNode }) {
+  const count = scents.length;
   const [active, setActive] = useState(0);
   const [focus, setFocus] = useState<NoteFocus>(null);
-  const [drag, setDrag] = useState(0);
-  const pointer = useRef<number | null>(null);
-  const dragStart = useRef<number | null>(null);
+  // Posizione di partenza, già nell'HTML; in seguito la aggiorna solo il ciclo di animazione.
+  const [startStyles] = useState(() => scents.map((_, index) => slotStyle(ringOffset(index, 0, count))));
+  const section = useRef<HTMLDivElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+  const word = useRef<HTMLParagraphElement>(null);
+  const smoke = useRef<HTMLCanvasElement>(null);
+  const slots = useRef<(HTMLDivElement | null)[]>([]);
+  const renderers = useRef(new Map<string, BottleRenderer>());
+  const burst = useRef<BurstMotion | null>(null);
+  const kick = useRef<() => void>(() => undefined);
+  const shown = useRef(0);
+  // Stato della scena fuori da React, altrimenti ogni fotogramma ridisegnerebbe il componente.
+  const scene = useRef({ position: 0, velocity: 0, target: 0, spray: 99, pointer: null as [number, number] | null });
+  const drag = useRef<{ x: number; from: number; lastX: number; lastAt: number; speed: number } | null>(null);
   const swiped = useRef(false);
-  const scent = scents[active];
-  if (!scent) return null;
 
-  const go = (index: number) => {
-    setActive((index + scents.length) % scents.length);
-    setFocus(null);
-  };
+  const onRenderer = useCallback((slug: string, renderer: BottleRenderer | null) => {
+    if (renderer) renderers.current.set(slug, renderer);
+    else renderers.current.delete(slug);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!ring.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    burst.current ??= new BurstMotion();
+    burst.current.collect(ring.current);
+  }, [active]);
+
+  useEffect(() => {
+    const stageElement = stage.current, ringElement = ring.current, sectionElement = section.current;
+    if (!count || !stageElement || !ringElement || !sectionElement) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
+    const atmosphere = smoke.current ? createAtmosphere(smoke.current) : null;
+    if (atmosphere && smoke.current) smoke.current.dataset.live = 'true';
+    const moods = scents.map(scent => hexToRgb(scent.mood));
+    const mood: [number, number, number] = [...moods[0]];
+    const look: [number, number] = [0, 0];
+    const turns = scents.map(() => 0);
+    const opened = performance.now();
+    let request = 0, last = opened, litAt = 0, onScreen = true, push = 0, settled = 0, sprayed = false;
+    let wide = 1, scrollSpan = 1;
+
+    const frame = (now: number) => {
+      const delta = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      const time = now / 1000;
+      const state = scene.current;
+
+      if (still) state.position = state.target;
+      else if (drag.current) {
+        state.position += (state.target - state.position) * approach(delta, 22);
+        state.velocity = 0;
+      } else {
+        // Molla quasi critica: conserva l'inerzia del gesto e si può interrompere in ogni momento.
+        state.velocity += ((state.target - state.position) * 46 - state.velocity * 12.2) * delta;
+        state.position += state.velocity * delta;
+      }
+
+      const nearest = mod(Math.round(state.position), count);
+      if (nearest !== shown.current) {
+        shown.current = nearest;
+        state.spray = 0;
+        setActive(nearest);
+        setFocus(null);
+      }
+      state.spray += delta;
+
+      const pointer = state.pointer ?? [0, 0];
+      look[0] += (pointer[0] - look[0]) * approach(delta, 3.2);
+      look[1] += (pointer[1] - look[1]) * approach(delta, 3.2);
+      const scrolled = still ? 0 : clamp((stageElement.offsetTop - sectionElement.offsetTop || -sectionElement.getBoundingClientRect().top) / scrollSpan);
+      push += (ease(scrolled) - push) * approach(delta, 9);
+
+      // Apertura: palco al buio, poi una luce attraversa il vetro e il profumo si sprigiona.
+      if (!litAt && (renderers.current.get(scents[0].slug)?.visible || now - opened > 1400)) litAt = now;
+      const intro = still ? 9 : litAt ? (now - litAt) / 1000 : 0;
+      const lit = ease((intro - 0.1) / 1.7);
+      if (!sprayed && intro > 1.05) { sprayed = true; if (!still) state.spray = 0; }
+
+      scents.forEach((entry, index) => {
+        const slot = slots.current[index];
+        const renderer = renderers.current.get(entry.slug);
+        if (!slot) return;
+        const offset = ringOffset(index, state.position, count);
+        const away = Math.abs(offset);
+        const style = slotStyle(offset);
+        slot.style.transform = String(style.transform);
+        slot.style.opacity = String(style.opacity);
+        slot.style.zIndex = String(style.zIndex);
+        slot.style.visibility = String(style.visibility);
+        if (!renderer) return;
+        const idle = (1 - Math.cos(time / 2.4)) / 2;
+        const wanted = still ? 0 : away > 0.5 ? clamp(0.5 - offset * 0.4) : state.pointer ? clamp((look[0] + 1) / 2) : idle;
+        turns[index] += (wanted - turns[index]) * approach(delta, 4.2);
+        const sheen = still ? -1 : intro < 2.4 ? -0.4 + intro * 0.8 : state.pointer ? 0.5 + look[0] * 0.75 + offset * 1.2 : ((time / 7) % 1) * 4 - 1;
+        if (away < 1.55) renderer.draw(turns[index], clamp(1 - lit + Math.min(1, away) * 0.7), sheen);
+        if (away > 2.2) renderer.release();
+      });
+
+      // Si scarica la rotazione solo del flacone su cui ci si ferma davvero.
+      settled = Math.abs(state.target - state.position) < 0.04 ? settled + delta : 0;
+      if (settled > 0.18 && !still && !saveData) renderers.current.get(scents[nearest].slug)?.load();
+
+      const slide = state.position - Math.round(state.position);
+      if (!still) {
+        burst.current?.step({ delta, time, spread: sprayed ? clamp(1.12 - Math.abs(slide) * 3.2) : 0, push, pointer: look });
+        const zoom = 1.1 - ease(intro / 2.8) * 0.1 + push * 0.42;
+        ringElement.style.transform = `translate3d(${(look[0] * -10).toFixed(2)}px,${(push * 5).toFixed(2)}%,0) rotateX(${(look[1] * -1.6).toFixed(2)}deg) rotateY(${(look[0] * 2.6).toFixed(2)}deg) scale(${zoom.toFixed(4)})`;
+        if (word.current) {
+          word.current.style.transform = `translate3d(${(look[0] * 22 - slide * wide * 0.5).toFixed(2)}px,${(push * -60).toFixed(1)}px,0) scale(${(1 + push * 0.25).toFixed(3)})`;
+          word.current.style.opacity = (clamp(1 - Math.abs(slide) * 2.4) * lit * (1 - push)).toFixed(3);
+        }
+        stageElement.style.setProperty('--push', push.toFixed(3));
+      }
+
+      const tint = moods[nearest];
+      for (let channel = 0; channel < 3; channel++) mood[channel] += (tint[channel] - mood[channel]) * (still ? 1 : approach(delta, 2.6));
+      atmosphere?.render({ time: still ? 12 : time % 3600, light: still ? 1 : 0.06 + lit * 0.94, sprayAge: still ? 99 : state.spray, flow: state.position, push, pointer: look, mood }, delta);
+      if (!still && onScreen) request = requestAnimationFrame(frame);
+    };
+
+    const wake = () => {
+      cancelAnimationFrame(request);
+      request = requestAnimationFrame(now => { last = now; frame(now); });
+    };
+    // Con animazioni ridotte non c'è un ciclo continuo: si ridisegna solo quando cambia qualcosa.
+    kick.current = () => { if (still) wake(); };
+
+    const resize = new ResizeObserver(() => {
+      const { clientWidth: width, clientHeight: height } = stageElement;
+      wide = width;
+      scrollSpan = Math.max(sectionElement.offsetHeight - height, 1) > 80 ? sectionElement.offsetHeight - height : height * 0.9;
+      atmosphere?.resize(width, height);
+      const field = ringElement.querySelector<HTMLElement>('.scent-burst');
+      if (field) burst.current?.resize(field.clientWidth, field.clientHeight);
+      wake();
+    });
+    resize.observe(stageElement);
+    const visibility = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting;
+      if (onScreen) wake(); else cancelAnimationFrame(request);
+    });
+    visibility.observe(stageElement);
+    if (still) ringElement.addEventListener('load', wake, true);
+    return () => {
+      cancelAnimationFrame(request);
+      ringElement.removeEventListener('load', wake, true);
+      resize.disconnect();
+      visibility.disconnect();
+      atmosphere?.dispose();
+    };
+  }, [scents, count]);
+
+  const scent = scents[active];
+  if (!scent) {
+    return (
+      <div className="container pb-8 pt-44">
+        {children}
+        <div className="relative mt-8 aspect-[16/9] overflow-hidden rounded bg-cream"><Image src="/brand/botanical-identity.jpg" alt="Il mondo botanico di OUDÉ" fill priority className="object-cover" /></div>
+      </div>
+    );
+  }
+
+  const step = (by: number) => { scene.current.target = Math.round(scene.current.target) + by; kick.current(); };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
-    dragStart.current = event.clientX;
+    drag.current = { x: event.clientX, from: scene.current.position, lastX: event.clientX, lastAt: event.timeStamp, speed: 0 };
     swiped.current = false;
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
-    const box = event.currentTarget.getBoundingClientRect();
-    if (event.pointerType === 'mouse') pointer.current = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width));
-    if (dragStart.current === null) return;
-    const distance = event.clientX - dragStart.current;
+    const grab = drag.current;
+    if (!grab) return;
+    const distance = event.clientX - grab.x;
     // La cattura parte solo a trascinamento iniziato, altrimenti ruberebbe i click ai link.
     if (Math.abs(distance) > 8 && !swiped.current) {
       swiped.current = true;
       event.currentTarget.setPointerCapture(event.pointerId);
     }
-    if (swiped.current) setDrag(distance);
+    if (!swiped.current) return;
+    const elapsed = Math.max(1, event.timeStamp - grab.lastAt);
+    grab.speed = grab.speed * 0.6 + ((event.clientX - grab.lastX) / elapsed) * 0.4;
+    grab.lastX = event.clientX;
+    grab.lastAt = event.timeStamp;
+    scene.current.target = grab.from - distance / Math.min(520, window.innerWidth * 0.75);
+    kick.current();
   };
-  const endDrag = (event: PointerEvent<HTMLDivElement>) => {
-    if (dragStart.current === null) return;
-    const distance = event.clientX - dragStart.current;
-    dragStart.current = null;
-    setDrag(0);
-    if (swiped.current && Math.abs(distance) > SWIPE_THRESHOLD) go(active + (distance < 0 ? 1 : -1));
+  const endDrag = () => {
+    const grab = drag.current;
+    if (!grab) return;
+    drag.current = null;
+    if (swiped.current) {
+      const origin = Math.round(grab.from);
+      scene.current.target = clamp(Math.round(scene.current.target - grab.speed * 0.42), origin - 2, origin + 2);
+      scene.current.velocity = clamp(-grab.speed * 2.2, -5, 5);
+    } else scene.current.target = Math.round(scene.current.target);
+    kick.current();
   };
-  const cancelDrag = () => { dragStart.current = null; setDrag(0); };
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.key === 'ArrowRight') { event.preventDefault(); go(active + 1); }
-    if (event.key === 'ArrowLeft') { event.preventDefault(); go(active - 1); }
+    if (event.key === 'ArrowRight') { event.preventDefault(); step(1); }
+    if (event.key === 'ArrowLeft') { event.preventDefault(); step(-1); }
+  };
+  const onLook = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    const box = event.currentTarget.getBoundingClientRect();
+    scene.current.pointer = [((event.clientX - box.left) / box.width) * 2 - 1, ((event.clientY - box.top) / box.height) * 2 - 1];
   };
 
   return (
-    <section className="hero-stage" aria-roledescription="carosello" aria-label="Profumi in primo piano" onKeyDown={onKeyDown} style={{ '--mood': scent.mood } as CSSProperties}>
-      <div
-        className="hero-ring"
-        data-dragging={drag !== 0}
-        style={{ '--drag': `${drag}px` } as CSSProperties}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={cancelDrag}
-        onPointerLeave={() => { pointer.current = null; }}
-      >
-        <div className="hero-glow" aria-hidden="true" />
-        <ScentBurst key={`back-${scent.slug}`} notes={scent.notes} focus={focus} plane="back" />
-        {scents.map((entry, index) => {
-          const offset = ringOffset(index, active, scents.length);
-          const current = offset === 0;
-          const bottle = <BottleTurntable slug={entry.slug} name={current ? entry.name : ''} active={current} priority={index === 0} pointer={pointer} />;
-          return (
-            <div key={entry.slug} className="hero-slot" data-current={current} data-hidden={Math.abs(offset) > 1} style={{ '--offset': offset } as CSSProperties}>
-              {current
-                ? <Link href={`/products/${entry.slug}`} aria-label={`Scopri ${entry.name}`} draggable={false} className="focus-ring block" onClick={event => { if (swiped.current) event.preventDefault(); }}>{bottle}</Link>
-                : <button type="button" tabIndex={-1} aria-hidden="true" className="block w-full" onClick={() => { if (!swiped.current) go(index); }}>{bottle}</button>}
-            </div>
-          );
-        })}
-        <ScentBurst key={`front-${scent.slug}`} notes={scent.notes} focus={focus} plane="front" className="z-20" />
-      </div>
+    <div ref={section} className="cine">
+      <div ref={stage} className="cine-stage" onPointerMove={onLook} onPointerLeave={() => { scene.current.pointer = null; }}>
+        <canvas ref={smoke} aria-hidden="true" className="cine-smoke" />
+        <div className="container cine-top">{children}</div>
 
-      <div className="hero-info">
-        <div aria-live="polite" aria-atomic="true">
-          <p className="text-xs text-saffron">{scent.family} · {scent.brand}</p>
-          <h2 className="mt-1 font-serif text-4xl leading-none text-cream sm:text-5xl">{scent.name}</h2>
-          <p className="mt-4 line-clamp-3 max-w-sm text-sm leading-6 text-cream/75">{scent.shortDescription}</p>
-        </div>
-        <NotePyramid key={scent.slug} notes={scent.notes} onFocus={setFocus} tone="dark" className="mt-5" />
-        <div className="mt-6 flex items-center justify-between gap-4">
-          <Link href={`/products/${scent.slug}`} className="focus-ring inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-saffron transition-colors hover:text-cream">
-            {formatPrice(scent.price)} · Scopri <ArrowUpRight size={18} aria-hidden="true" />
-          </Link>
-          {scents.length > 1 ? (
-            <div className="flex items-center gap-1">
-              <button type="button" aria-label="Profumo precedente" onClick={() => go(active - 1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button>
-              <span className="min-w-10 text-center text-xs tabular-nums text-cream/70">{active + 1} / {scents.length}</span>
-              <button type="button" aria-label="Profumo successivo" onClick={() => go(active + 1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button>
+        <div className="cine-carousel" role="group" aria-roledescription="carosello" aria-label="Profumi in primo piano" onKeyDown={onKeyDown}>
+          <p ref={word} aria-hidden="true" className="cine-word">
+            <span key={scent.slug}>{[...scent.family].map((letter, index) => <span key={index} style={{ animationDelay: `${index * 45}ms` }}>{letter}</span>)}</span>
+          </p>
+          <div className="cine-lens" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={endDrag} onPointerCancel={endDrag}>
+            <div ref={ring} className="cine-ring">
+              <ScentBurst key={`back-${scent.slug}`} notes={scent.notes} focus={focus} plane="back" />
+              {scents.map((entry, index) => {
+                const current = index === active;
+                return (
+                  <div key={entry.slug} ref={element => { slots.current[index] = element; }} className="cine-slot" style={startStyles[index]}>
+                    <Link
+                      href={`/products/${entry.slug}`}
+                      prefetch={false}
+                      aria-label={`Scopri ${entry.name}`}
+                      aria-hidden={!current}
+                      tabIndex={current ? undefined : -1}
+                      draggable={false}
+                      className="focus-ring block"
+                      onClick={event => {
+                        if (swiped.current) { event.preventDefault(); return; }
+                        if (current) return;
+                        event.preventDefault();
+                        step(Math.round(ringOffset(index, scene.current.target, count)));
+                      }}
+                    >
+                      <BottleTurntable slug={entry.slug} name={entry.name} priority={index === 0} onRenderer={onRenderer} />
+                    </Link>
+                  </div>
+                );
+              })}
+              <ScentBurst key={`front-${scent.slug}`} notes={scent.notes} focus={focus} plane="front" className="z-20" />
             </div>
-          ) : null}
+          </div>
+
+          <div className="container cine-info">
+            <div aria-live="polite" aria-atomic="true">
+              <div key={scent.slug} className="cine-title">
+                <p className="text-sm text-saffron">{scent.brand}</p>
+                <h2 className="mt-1 font-serif text-4xl leading-none text-cream lg:text-5xl">{scent.name}</h2>
+                <p className="mt-3 line-clamp-3 max-w-sm text-sm leading-6 text-cream/75">{scent.shortDescription}</p>
+                <Link href={`/products/${scent.slug}`} className="focus-ring mt-3 inline-flex min-h-11 items-center gap-3 text-sm font-semibold text-saffron transition-colors hover:text-cream">
+                  {formatPrice(scent.price)} · Scopri <ArrowUpRight size={18} aria-hidden="true" />
+                </Link>
+              </div>
+            </div>
+            {count > 1 ? (
+              <div className="cine-controls">
+                <button type="button" aria-label="Profumo precedente" onClick={() => step(-1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button>
+                <span className="min-w-12 text-center text-xs tabular-nums text-cream/75">{active + 1} / {count}</span>
+                <button type="button" aria-label="Profumo successivo" onClick={() => step(1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button>
+              </div>
+            ) : null}
+            <NotePyramid key={`notes-${scent.slug}`} notes={scent.notes} onFocus={setFocus} tone="dark" className="cine-notes" />
+          </div>
         </div>
+        <div className="cine-bars" aria-hidden="true" />
       </div>
-    </section>
+    </div>
   );
 }

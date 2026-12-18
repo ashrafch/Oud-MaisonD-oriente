@@ -2,6 +2,15 @@
 
 Ultimo aggiornamento: 20/11/2026
 
+## Esperienza cinematografica (18/12/2026, branch `feat/hero-cinematic`)
+
+- [x] Hero a tutto schermo: fumo e luce in WebGL, apertura dal buio, carosello con inerzia, camera che avanza con lo scorrimento.
+- [x] Flaconi a 36 fotogrammi con riflesso a terra; la rotazione si scarica solo per il profumo su cui ci si ferma.
+- [x] Card dei profumi con la foto reale a tutta larghezza, ingredienti animati e luce che segue il mouse; tolti archi e fondi neutri.
+- [x] Pulsanti, filtri, campi e riquadri unificati (`btn`, `chip`, `icon-btn`, `field`, `surface` in `globals.css`).
+- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER`: in produzione è ancora attivo il numero di esempio.
+
 ## Hero 3D e note olfattive animate — 18/12/2026, branch `feat/hero-3d-scent`
 
 - Hero: carosello prospettico con un profumo disponibile per famiglia olfattiva (massimo 6). La selezione è in `src/lib/scent/hero.ts`; i prodotti esauriti o non pubblicati spariscono da soli.

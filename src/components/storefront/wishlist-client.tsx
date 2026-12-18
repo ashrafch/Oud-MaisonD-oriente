@@ -28,7 +28,7 @@ export function WishlistClient({ initialProducts = [] }: { initialProducts?: Pro
           {products.map((product) => <ProductCard key={product.id} product={product} />)}
         </div>
       ) : (
-        <div className="mt-8 rounded border border-dashed border-ink/20 bg-white p-10 text-center">
+        <div className="mt-8 surface p-10 text-center">
           <p className="font-serif text-3xl">Nessun prodotto salvato</p>
           <p className="mt-2 text-sm text-ink/60">Tocca il cuore accanto a un profumo per ritrovarlo qui.</p>
           <Button href="/products" className="mt-6">Scopri i profumi</Button>

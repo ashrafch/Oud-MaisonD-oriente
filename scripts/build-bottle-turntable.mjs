@@ -1,4 +1,4 @@
-// Trasforma un video-rotazione su fondo uniforme in un foglio di 24 fotogrammi trasparenti.
+// Trasforma un video-rotazione su fondo uniforme in un foglio di 36 fotogrammi trasparenti.
 // Uso: node scripts/build-bottle-turntable.mjs <slug> <video.mp4> [secondi da usare]
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, readdir, rm } from 'node:fs/promises';
@@ -6,8 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import sharp from 'sharp';
 
-const COLS = 6, ROWS = 4, COUNT = COLS * ROWS;
-const BOX = { width: 432, height: 720 };
+const COLS = 9, ROWS = 4, COUNT = COLS * ROWS;
+const BOX = { width: 480, height: 800 };
 const [slug, video, seconds = '3.9'] = process.argv.slice(2);
 if (!slug || !video) throw new Error('Uso: <slug> <video.mp4> [secondi]');
 
@@ -65,8 +65,8 @@ try {
   const fit = (frame, scale) => sharp(frame.data, { raw: frame.info }).extract(crop)
     .resize(BOX.width * scale, BOX.height * scale, { fit: 'contain', position: 'bottom', background: { r: 0, g: 0, b: 0, alpha: 0 } });
   const tiles = await Promise.all(frames.map(async (frame, i) => ({ input: await fit(frame, 1).png().toBuffer(), left: (i % COLS) * BOX.width, top: Math.floor(i / COLS) * BOX.height })));
-  const sheet = await sharp({ create: { width: BOX.width * COLS, height: BOX.height * ROWS, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(tiles).webp({ quality: 78, alphaQuality: 85, effort: 6 }).toFile(join(out, 'turn.webp'));
-  const poster = await fit(frames[0], 2).webp({ quality: 84 }).toFile(join(out, 'poster.webp'));
+  const sheet = await sharp({ create: { width: BOX.width * COLS, height: BOX.height * ROWS, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } }).composite(tiles).webp({ quality: 74, alphaQuality: 85, effort: 6 }).toFile(join(out, 'turn.webp'));
+  const poster = await fit(frames[0], 1.8).webp({ quality: 84 }).toFile(join(out, 'poster.webp'));
   console.log(slug, crop, `turn ${Math.round(sheet.size / 1024)}KB`, `poster ${Math.round(poster.size / 1024)}KB`);
 } finally {
   await rm(tmp, { recursive: true, force: true });
