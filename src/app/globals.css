@@ -125,7 +125,10 @@ a { color: inherit; text-decoration: none; }
 .bottle-mirror { position: absolute; left: 0; top: 99%; width: 100%; height: 100%; opacity: .34; -webkit-mask-image: linear-gradient(#000, transparent 32%); mask-image: linear-gradient(#000, transparent 32%); }
 .bottle:has(.bottle-frames[data-live]) img { opacity: 0; }
 .cine-info { position: relative; z-index: 30; display: grid; gap: 14px; padding-block: 8px 24px; }
-.cine-controls { display: flex; align-items: center; gap: 4px; }
+.cine-controls { display: grid; justify-items: center; gap: 12px; }
+.cine-steps { position: relative; display: flex; gap: 6px; }
+.cine-steps > [aria-hidden] { width: 16px; height: 2px; border-radius: 2px; background: rgb(251 245 236 / .28); transition: width 450ms cubic-bezier(.2,.8,.2,1), background-color 450ms ease; }
+.cine-steps > [data-active] { width: 30px; background: #c99b45; }
 .cine-bars { display: none; }
 @media (prefers-reduced-motion: no-preference) and (scripting: enabled) { .cine .bottle img { opacity: 0; } }
 @media (prefers-reduced-motion: no-preference) {
@@ -152,7 +155,7 @@ a { color: inherit; text-decoration: none; }
   .cine-info { display: flex; flex: 1; align-items: flex-end; justify-content: space-between; gap: 32px; padding-bottom: 34px; opacity: calc(1 - var(--push) * 1.3); pointer-events: none; }
   .cine-info > * { pointer-events: auto; }
   .cine-title, .cine-notes { width: 300px; }
-  .cine-controls { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); }
+  .cine-controls { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); }
 }
 
 .hero-arrow { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid rgb(251 245 236 / .28); border-radius: 50%; color: #fbf5ec; transition: background 200ms ease, color 200ms ease; }

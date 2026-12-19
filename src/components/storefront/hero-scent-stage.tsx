@@ -328,12 +328,17 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
               </div>
             </div>
             <div className="cine-controls">
-              {count > 1 ? <>
-                  <button type="button" aria-label="Profumo precedente" onClick={() => step(-1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button>
-                  <span className="min-w-12 text-center text-xs tabular-nums text-cream/75">{active + 1} / {count}</span>
-                  <button type="button" aria-label="Profumo successivo" onClick={() => step(1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button>
-              </> : null}
-              <button type="button" onClick={spray} className="spray-btn focus-ring"><SprayCan size={18} aria-hidden="true" /> Spruzza</button>
+              <div className="flex items-center gap-3">
+                {count > 1 ? <button type="button" aria-label="Profumo precedente" onClick={() => step(-1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button> : null}
+                <button type="button" onClick={spray} className="spray-btn focus-ring"><SprayCan size={18} aria-hidden="true" /> Spruzza</button>
+                {count > 1 ? <button type="button" aria-label="Profumo successivo" onClick={() => step(1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button> : null}
+              </div>
+              {count > 1 ? (
+                <div className="cine-steps">
+                  <span className="sr-only">Profumo {active + 1} di {count}</span>
+                  {Array.from({ length: count }, (_, index) => <span key={index} aria-hidden="true" data-active={index === active || undefined} />)}
+                </div>
+              ) : null}
             </div>
             <NotePyramid key={`notes-${scent.slug}`} notes={scent.notes} onFocus={setFocus} tone="dark" className="cine-notes" />
           </div>

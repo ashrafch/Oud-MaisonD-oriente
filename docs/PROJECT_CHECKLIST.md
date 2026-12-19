@@ -2,7 +2,7 @@
 
 Ultimo aggiornamento: 19/12/2026
 
-## Negozio e pannello più semplici (19/12/2026, branch `feat/shop-experience`)
+## Negozio e pannello più semplici — 19/12/2026, pubblicato in Production
 
 - [x] Spruzzo di profumo in hero e schede prodotto: parte all'apertura, al cambio di profumo e con il pulsante "Spruzza" (`src/lib/scent/spray-mist.ts`). Con "riduci movimento" attivo non compare.
 - [x] Menu per destinatario, carattere e marchio, collegato alle categorie del pannello; su telefono si apre di lato.
@@ -14,7 +14,8 @@ Ultimo aggiornamento: 19/12/2026
 - [x] Pannello riordinato (Oggi, Clienti, Prodotti, Magazzino, Categorie, Codici sconto, Spedizione) e usabile da telefono.
 - [x] Modifiche a prezzi, scorte, visibilità e categorie visibili nel negozio entro un minuto (`revalidate = 60`).
 - [x] Sitemap e robots generati dal dominio configurato: i vecchi file puntavano a localhost.
-- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [ ] Comandi della hero centrati sotto il flacone (branch `fix/hero-controls`): da pubblicare.
+- [ ] Provare il sito su un telefono reale.
 - [ ] Provare in Preview un pagamento Stripe di test e le email Resend: in locale sono stati esclusi.
 - [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER` e `NEXT_PUBLIC_CONTACT_EMAIL`: finché mancano, WhatsApp ed email non compaiono.
 - [ ] Decidere se collegare al negozio Collezioni e Pagine: oggi sono bozze interne.
