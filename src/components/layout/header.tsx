@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSelectedLayoutSegment } from 'next/navigation';
 import { ArrowRight, ChevronDown, Gift, Heart, MapPin, Menu, PackageSearch, Search, ShoppingBag, Sparkles } from 'lucide-react';
 import { SideSheet } from '@/components/ui/side-sheet';
 import { useCartStore } from '@/lib/cart/store';
@@ -38,7 +38,8 @@ export function Header({ brands, categories }: { brands: Brand[]; categories: Ca
   const [menuOpen, setMenuOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
-  const isHome = pathname === '/';
+  // Non dal pathname: quando Vercel rigenera la home sul server non vale '/', e React non corregge le classi già scritte.
+  const isHome = useSelectedLayoutSegment() === null;
   const onStage = isHome && !leftStage && !panelOpen;
 
   useEffect(() => {
