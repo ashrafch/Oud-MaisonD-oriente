@@ -1,4 +1,5 @@
-import type { CartItem, CustomerDraft, Order } from '@/lib/cart/store';
+import type { CartItem, CustomerDraft, DeliveryMethod, Order } from '@/lib/cart/store';
+import { getOrderStage, type OrderStage } from '@/lib/orders/workflow';
 import { sendOrderEmails } from '@/lib/email/order-email';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import { getSupabaseProducts } from './catalog';
@@ -13,6 +14,10 @@ export type AdminOrder = Omit<Order, 'items'> & {
   shippingStatus?: string;
   trackingCode?: string;
   internalNotes?: string;
+  paymentNote?: string;
+  paymentProvider?: 'manual' | 'stripe' | 'paypal';
+  deliveryMethod: DeliveryMethod;
+  history: { stage: OrderStage; at: string }[];
   items: AdminOrderItem[];
 };
 
@@ -22,6 +27,11 @@ export type AdminOrderItem = CartItem & {
 };
 
 type OrderNotes = {
+  /** `notes` appartiene al cliente: negozio e pagamenti scrivono nei campi sotto. */
+  staffNotes?: string;
+  paymentNote?: string;
+  deliveryMethod?: DeliveryMethod;
+  history?: { stage: OrderStage; at: string }[];
   address?: string;
   city?: string;
   zip?: string;
@@ -109,10 +119,12 @@ export async function createSupabaseOrder(input: {
     }
   } catch { /* site_settings not yet created, use defaults */ }
   const isFreeByThreshold = shippingCfg.freeThreshold > 0 && subtotal - discount >= shippingCfg.freeThreshold;
-  const shipping = subtotal === 0 || isFreeByThreshold ? 0 : shippingCfg.baseCost;
+  const deliveryMethod = input.customer.deliveryMethod ?? 'shipping';
+  const shipping = subtotal === 0 || isFreeByThreshold || deliveryMethod === 'pickup' ? 0 : shippingCfg.baseCost;
   const total = Math.max(0, subtotal - discount + shipping);
 
   const notes: OrderNotes = {
+    deliveryMethod,
     address: input.customer.address,
     city: input.customer.city,
     zip: input.customer.zip,
@@ -185,18 +197,8 @@ export async function getSupabaseOrders(): Promise<AdminOrder[]> {
     .from('orders')
     .select('*, customers(email, full_name, phone), order_items(product_id, product_name, quantity, unit_price)')
     .order('created_at', { ascending: false });
-  if (error || !data) return [];
-  return (data as OrderRow[]).map(mapOrderRow);
-}
-
-export async function updateSupabaseOrderStatus(orderId: string, status: Order['status']) {
-  const supabase = createSupabaseServiceClient() as any;
-  if (!supabase) throw new Error('Supabase service client non configurato');
-  const { error } = await supabase
-    .from('orders')
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq('id', orderId);
   if (error) throw error;
+  return ((data ?? []) as OrderRow[]).map(mapOrderRow);
 }
 
 export async function updateSupabaseOrder(input: {
@@ -208,6 +210,7 @@ export async function updateSupabaseOrder(input: {
   trackingCode?: string;
   stripeCheckoutSessionId?: string;
   internalNotes?: string;
+  paymentNote?: string;
   expectedPaymentStatuses?: string[];
 }) {
   const supabase = createSupabaseServiceClient() as any;
@@ -223,9 +226,16 @@ export async function updateSupabaseOrder(input: {
     update.stripe_checkout_session_id = input.stripeCheckoutSessionId || null;
   }
 
-  if (input.internalNotes !== undefined) {
-    const existing = await getOrderNotes(input.orderId);
-    update.internal_notes = JSON.stringify({ ...existing, notes: input.internalNotes });
+  if (input.internalNotes !== undefined || input.paymentNote !== undefined || input.status) {
+    const notes = await getOrderNotes(input.orderId);
+    if (input.internalNotes !== undefined) notes.staffNotes = input.internalNotes;
+    if (input.paymentNote !== undefined) notes.paymentNote = input.paymentNote;
+    if (input.status) {
+      const stage = getOrderStage(input);
+      const history = notes.history ?? [];
+      if (history.at(-1)?.stage !== stage) notes.history = [...history, { stage, at: new Date().toISOString() }];
+    }
+    update.internal_notes = JSON.stringify(notes);
   }
 
   let query = supabase.from('orders').update(update).eq('id', input.orderId);
@@ -234,14 +244,50 @@ export async function updateSupabaseOrder(input: {
   if (error) throw error;
 }
 
+export async function getSupabaseOrder(orderId: string): Promise<AdminOrder | null> {
+  const supabase = createSupabaseServiceClient() as any;
+  if (!supabase) throw new Error('Supabase service client non configurato');
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, customers(email, full_name, phone), order_items(product_id, product_name, quantity, unit_price)')
+    .eq('id', orderId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapOrderRow(data as OrderRow) : null;
+}
+
+/** Cerca un ordine per il cliente: servono insieme l'email usata e il codice ricevuto. */
+export async function findCustomerOrder(email: string, code: string): Promise<AdminOrder | null> {
+  const supabase = createSupabaseServiceClient() as any;
+  if (!supabase) throw new Error('Supabase service client non configurato');
+  const { data: customer, error: customerError } = await supabase
+    .from('customers')
+    .select('id')
+    .eq('email', email.trim().toLowerCase())
+    .maybeSingle();
+  if (customerError) throw customerError;
+  if (!customer) return null;
+  const { data, error } = await supabase
+    .from('orders')
+    .select('*, customers(email, full_name, phone), order_items(product_id, product_name, quantity, unit_price)')
+    .eq('customer_id', customer.id)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  const prefix = code.toLowerCase();
+  const row = ((data ?? []) as OrderRow[]).find((order) => order.id.toLowerCase().startsWith(prefix));
+  return row ? mapOrderRow(row) : null;
+}
+
 async function getOrderNotes(orderId: string): Promise<OrderNotes> {
   const supabase = createSupabaseServiceClient() as any;
   if (!supabase) return {};
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('orders')
     .select('internal_notes')
     .eq('id', orderId)
     .single();
+  // Senza questo controllo un errore di lettura riscriverebbe le note da zero.
+  if (error) throw error;
   return parseNotes(data?.internal_notes ?? null);
 }
 
@@ -256,7 +302,11 @@ function mapOrderRow(row: OrderRow): AdminOrder {
     fulfillmentStatus: row.fulfillment_status ?? undefined,
     shippingStatus: row.shipping_status ?? undefined,
     trackingCode: row.tracking_code ?? undefined,
-    internalNotes: notes.notes,
+    internalNotes: notes.staffNotes,
+    paymentNote: notes.paymentNote,
+    paymentProvider: notes.paymentProvider,
+    deliveryMethod: notes.deliveryMethod ?? 'shipping',
+    history: notes.history ?? [],
     subtotal: notes.subtotal ?? Number(row.total_amount),
     discount: notes.discount ?? 0,
     shipping: notes.shipping ?? 0,
@@ -279,10 +329,15 @@ function mapOrderRow(row: OrderRow): AdminOrder {
   };
 }
 
+// Prima che pannello e pagamenti avessero campi propri, scrivevano sopra la nota del cliente.
+const systemNote = /^(Pagamento (Stripe|PayPal)|PayPal capture|Checkout Stripe|Rimborso |Metodo: )/;
+
 function parseNotes(value: string | null): OrderNotes {
   if (!value) return {};
   try {
-    return JSON.parse(value) as OrderNotes;
+    const notes = JSON.parse(value) as OrderNotes;
+    if (!notes.notes || !systemNote.test(notes.notes)) return notes;
+    return { ...notes, notes: undefined, paymentNote: notes.paymentNote ?? notes.notes };
   } catch {
     return { notes: value };
   }

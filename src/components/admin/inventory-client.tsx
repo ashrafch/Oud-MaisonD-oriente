@@ -1,86 +1,92 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
-import { products as seedProducts } from '@/data/catalog';
-import { getStoredProducts, setStoredProducts, useCartStore } from '@/lib/cart/store';
+import { useEffect, useState } from 'react';
+import Image from 'next/image';
+import { Minus, Plus, Search } from 'lucide-react';
+import { useCartStore } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
+import { AdminHeading, EmptyState, FilterTabs, LoadError } from './admin-ui';
+import { LOW_STOCK, useAdminProducts } from './use-admin-products';
+
+type Filter = 'all' | 'low' | 'out';
+const inFilter: Record<Filter, (product: Product) => boolean> = {
+  all: () => true,
+  low: (product) => product.stock > 0 && product.stock <= LOW_STOCK,
+  out: (product) => product.stock <= 0
+};
 
 export function InventoryClient() {
+  const { products, setProducts, isLoading, error, reload } = useAdminProducts();
+  const [search, setSearch] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
+
+  const term = search.trim().toLowerCase();
+  const visible = products
+    .filter((product) => inFilter[filter](product) && `${product.name} ${product.brand}`.toLowerCase().includes(term))
+    .sort((a, b) => a.name.localeCompare(b.name, 'it'));
+  const tabs = ([['all', 'Tutti'], ['low', 'In esaurimento'], ['out', 'Esauriti']] as const)
+    .map(([id, label]) => ({ id, label, count: isLoading ? undefined : products.filter(inFilter[id]).length }));
+
+  return (
+    <section>
+      <AdminHeading title="Magazzino" detail="Scrivi quanti pezzi hai, oppure usa − e +. Le vendite online scalano da sole." />
+      <label className="relative mt-6 block max-w-md">
+        <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink/60" size={17} />
+        <input type="search" aria-label="Cerca un prodotto" className="field w-full !pl-11" placeholder="Nome o marchio" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </label>
+      <div className="mt-4"><FilterTabs label="Filtra per disponibilità" tabs={tabs} value={filter} onChange={setFilter} /></div>
+      {error ? <LoadError what="Magazzino non caricato" message={error} onRetry={() => void reload()} /> : null}
+      <div className="surface mt-5 divide-y divide-ink/10 px-4 empty:hidden sm:px-5">
+        {visible.map((product) => (
+          <StockRow key={product.id} product={product} onSaved={(stock) => setProducts((current) => current.map((entry) => (entry.id === product.id ? { ...entry, stock } : entry)))} />
+        ))}
+      </div>
+      {isLoading && !products.length ? <div className="mt-5 h-64 animate-pulse rounded-[20px] bg-ink/5" /> : null}
+      {!isLoading && !error && !visible.length ? <EmptyState title={filter === 'all' ? 'Nessun prodotto trovato' : 'Tutto a posto'} detail={filter === 'all' ? undefined : 'Nessun prodotto in questo elenco.'} /> : null}
+    </section>
+  );
+}
+
+function StockRow({ product, onSaved }: { product: Product; onSaved: (stock: number) => void }) {
   const notify = useCartStore((state) => state.notify);
-  const [products, setProducts] = useState<Product[]>([]);
-  const [query, setQuery] = useState('');
-  const [isLoading, setIsLoading] = useState(true);
-  const visibleProducts = useMemo(() => products.filter((product) => [product.name, product.category, product.brand].join(' ').toLowerCase().includes(query.toLowerCase())), [products, query]);
+  const [draft, setDraft] = useState(String(product.stock));
+  const [isSaving, setIsSaving] = useState(false);
+  const value = Number(draft);
+  const isValid = draft.trim() !== '' && Number.isInteger(value) && value >= 0;
+  const isDirty = isValid && value !== product.stock;
 
-  const loadProducts = useCallback(async () => {
-    try {
-      const response = await fetch('/api/admin/inventory', { cache: 'no-store' });
-      if (!response.ok) throw new Error('Inventario Supabase non disponibile');
-      const payload = await response.json() as { products: Product[] };
-      setProducts(payload.products);
-      setStoredProducts(payload.products);
-    } catch {
-      setProducts(getStoredProducts(seedProducts));
-      notify({ title: 'Uso inventario locale', description: 'Supabase non ha risposto.', tone: 'warning' });
-    } finally {
-      setIsLoading(false);
-    }
-  }, [notify]);
+  useEffect(() => { setDraft(String(product.stock)); }, [product.stock]);
 
-  useEffect(() => {
-    void loadProducts();
-  }, [loadProducts]);
-
-  const updateStock = async (productId: string, stock: number) => {
-    const nextStock = Math.max(0, stock);
-    const nextProducts = products.map((product) => product.id === productId ? { ...product, stock: nextStock } : product);
-    setProducts(nextProducts);
-    setStoredProducts(nextProducts);
+  const save = async () => {
+    if (!isDirty || isSaving) return;
+    setIsSaving(true);
     try {
       const response = await fetch('/api/admin/inventory', {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ productId, stock: nextStock })
+        method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ productId: product.id, stock: value })
       });
-      if (!response.ok) throw new Error('Aggiornamento stock fallito');
-      notify({ title: 'Stock aggiornato su Supabase', tone: 'success' });
-    } catch {
-      notify({ title: 'Stock aggiornato solo localmente', description: 'Supabase non ha confermato la modifica.', tone: 'warning' });
+      if (!response.ok) throw new Error(((await response.json()) as { error?: string }).error);
+      onSaved(value);
+      notify({ title: `${product.name}: ${value} ${value === 1 ? 'pezzo' : 'pezzi'}`, tone: 'success' });
+    } catch (cause) {
+      notify({ title: 'Quantità non salvata', description: cause instanceof Error && cause.message ? cause.message : 'Controlla la connessione e riprova.', tone: 'warning' });
+    } finally {
+      setIsSaving(false);
     }
   };
 
   return (
-    <section>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="font-serif text-4xl sm:text-5xl">Inventario</h1>
-          <p className="mt-3 max-w-2xl text-ink/60">Stessi prodotti del catalogo: qui aggiorni stock e disponibilita operativa.</p>
-        </div>
-        <label className="flex min-h-11 items-center gap-2 rounded border border-ink/12 bg-white px-3 text-sm">
-          <Search size={16} className="text-ink/40" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cerca prodotto" className="min-w-0 bg-transparent outline-none" />
-        </label>
+    <form className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+      <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-mist"><Image src={product.image} alt="" fill sizes="48px" className="object-cover" /></span>
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="font-semibold leading-tight">{product.name}</p>
+        <p className="mt-0.5 text-sm text-ink/70">{product.brand}{product.stock <= 0 ? <strong className="text-oud"> · Esaurito</strong> : product.stock <= LOW_STOCK ? <strong className="text-bark"> · In esaurimento</strong> : null}</p>
       </div>
-      <div className="mt-8 grid gap-4">
-        {isLoading ? <div className="rounded border border-ink/10 bg-white p-5 text-sm text-ink/60">Caricamento inventario da Supabase...</div> : null}
-        {visibleProducts.map((product) => (
-          <article key={product.id} className="grid gap-4 rounded border border-ink/10 bg-white p-4 md:grid-cols-[1fr_160px_180px] md:items-center">
-            <div>
-              <p className="font-semibold">{product.name}</p>
-              <p className="mt-1 text-sm text-ink/55">{product.category} - visibile anche in Prodotti</p>
-            </div>
-            <span className={`w-fit rounded px-3 py-1 text-sm font-semibold ${product.stock <= 0 ? 'bg-oud/10 text-oud' : product.stock <= 8 ? 'bg-saffron/15 text-bark' : 'bg-sage/12 text-sage'}`}>
-              {product.stock <= 0 ? 'Esaurito' : product.stock <= 8 ? 'Sotto scorta' : 'Disponibile'}
-            </span>
-            <div className="flex items-center gap-2">
-              <button className="rounded border border-ink/10 px-3 py-2" onClick={() => void updateStock(product.id, product.stock - 1)}>-</button>
-              <input value={product.stock} onChange={(event) => void updateStock(product.id, Number(event.target.value))} className="min-h-10 w-20 rounded border border-ink/12 text-center text-sm" type="number" />
-              <button className="rounded border border-ink/10 px-3 py-2" onClick={() => void updateStock(product.id, product.stock + 1)}>+</button>
-            </div>
-          </article>
-        ))}
+      <div className="flex items-center gap-1">
+        <button type="button" className="icon-btn" aria-label={`Un pezzo in meno di ${product.name}`} disabled={!isValid || value <= 0} onClick={() => setDraft(String(value - 1))}><Minus size={16} /></button>
+        <input aria-label={`Pezzi di ${product.name}`} className="field w-[72px] !px-2 text-center tabular-nums" inputMode="numeric" value={draft} onChange={(event) => setDraft(event.target.value.replace(/\D/g, ''))} />
+        <button type="button" className="icon-btn" aria-label={`Un pezzo in più di ${product.name}`} onClick={() => setDraft(String((isValid ? value : 0) + 1))}><Plus size={16} /></button>
+        <button type="submit" className={`btn btn-primary !px-4 ${isDirty ? '' : 'invisible'}`} disabled={!isDirty || isSaving}>Salva</button>
       </div>
-    </section>
+    </form>
   );
 }

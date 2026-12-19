@@ -1,1 +1,5 @@
-export default function EditProductPage() { return <section><h1 className="font-serif text-5xl">Modifica prodotto</h1><p className="mt-4 text-ink/65">Schermata pronta per editing prodotto, duplicazione e soft delete.</p></section>; }
+import { redirect } from 'next/navigation';
+
+export default async function EditProductPage({ params }: { params: Promise<{ id: string }> }) {
+  redirect(`/admin/products?modifica=${encodeURIComponent((await params).id)}`);
+}

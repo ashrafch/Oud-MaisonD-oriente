@@ -1,16 +1,30 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { CreditCard, MessageCircle, ShieldCheck } from 'lucide-react';
-import { calculateCart, formatPrice, mergeProducts, type CustomerDraft, useCartStore } from '@/lib/cart/store';
-import { useActiveCoupons } from '@/lib/cart/use-active-coupons';
-import { useShippingConfig } from '@/lib/cart/use-shipping-config';
+import { CreditCard, Lock, MessageCircle, Store, Truck, Wallet } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { boutique } from '@/data/boutique';
+import { formatPrice, useCartStore, type CustomerDraft, type DeliveryMethod } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
+import { CouponField, TotalsList, useCart } from './cart-summary';
+
+type TextField = 'fullName' | 'email' | 'phone' | 'address' | 'zip' | 'city';
+type Payment = 'manual' | 'stripe' | 'paypal';
 
 const emptyCustomer: CustomerDraft = { fullName: '', email: '', phone: '', address: '', city: '', zip: '', notes: '' };
 const stripeEnabled = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 const paypalEnabled = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === 'true' && Boolean(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID);
+
+const rules: Record<TextField, { valid: (value: string) => boolean; message: string }> = {
+  fullName: { valid: (value) => value.length >= 2, message: 'Scrivi nome e cognome.' },
+  email: { valid: (value) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value), message: 'Controlla l’email: ci arriva la conferma dell’ordine.' },
+  phone: { valid: (value) => value.replace(/\D/g, '').length >= 6, message: 'Serve un numero di telefono per la consegna.' },
+  address: { valid: (value) => value.length >= 5, message: 'Scrivi via e numero civico.' },
+  zip: { valid: (value) => /^\d{5}$/.test(value), message: 'Il CAP ha 5 cifre.' },
+  city: { valid: (value) => value.length >= 2, message: 'Scrivi la città.' }
+};
 
 declare global {
   interface Window {
@@ -26,272 +40,212 @@ declare global {
 
 export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Product[] }) {
   const router = useRouter();
-  const items = useCartStore((state) => state.items);
-  const couponCode = useCartStore((state) => state.couponCode);
-  const catalogProducts = useCartStore((state) => state.catalogProducts);
-  const syncProducts = useCartStore((state) => state.syncProducts);
   const clearCart = useCartStore((state) => state.clearCart);
   const notify = useCartStore((state) => state.notify);
   const [customer, setCustomer] = useState(emptyCustomer);
-  const [paymentMethod, setPaymentMethod] = useState<'manual' | 'stripe' | 'paypal'>(stripeEnabled ? 'stripe' : 'manual');
+  const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
+  const [payment, setPayment] = useState<Payment>(stripeEnabled ? 'stripe' : 'manual');
+  const [checked, setChecked] = useState<Partial<Record<TextField, boolean>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [paypalOrderId, setPaypalOrderId] = useState<string>();
+  const [failure, setFailure] = useState('');
+  const form = useRef<HTMLFormElement>(null);
   const paypalInternalOrderId = useRef<string | undefined>(undefined);
-  const coupons = useActiveCoupons();
-  const shippingConfig = useShippingConfig();
-  const products = useMemo(() => mergeProducts(catalogProducts, initialProducts), [catalogProducts, initialProducts]);
-  const totals = useMemo(() => calculateCart(items, products, couponCode, coupons, shippingConfig), [couponCode, coupons, items, products, shippingConfig]);
-  const isValid = customer.fullName && customer.email.includes('@') && customer.phone && customer.address && customer.city && customer.zip && items.length;
+  const { items, lines, totals, coupons, couponCode } = useCart(initialProducts, delivery);
 
-  const updateField = (field: keyof CustomerDraft, value: string) => setCustomer((current) => ({ ...current, [field]: value }));
+  const fields: TextField[] = delivery === 'pickup' ? ['fullName', 'email', 'phone'] : ['fullName', 'email', 'phone', 'address', 'zip', 'city'];
+  const isFieldValid = (field: TextField) => rules[field].valid((customer[field] ?? '').trim());
+  const firstInvalid = fields.find((field) => !isFieldValid(field));
 
-  useEffect(() => {
-    if (initialProducts.length) syncProducts(initialProducts);
-  }, [initialProducts, syncProducts]);
+  const showMissing = () => {
+    setChecked(Object.fromEntries(fields.map((field) => [field, true])));
+    if (firstInvalid) form.current?.querySelector<HTMLInputElement>(`[name="${firstInvalid}"]`)?.focus();
+  };
 
-  const createPayPalOrder = useCallback(async () => {
-    if (!isValid) {
-      notify({ title: 'Completa i dati richiesti', description: 'PayPal si attiva dopo aver inserito contatti e spedizione.', tone: 'warning' });
-      throw new Error('Checkout incompleto');
-    }
+  const orderBody = {
+    items,
+    customer: { ...customer, deliveryMethod: delivery, ...(delivery === 'pickup' ? { address: '', city: '', zip: '' } : {}) },
+    couponCode: coupons.length ? couponCode : '',
+    ...totals
+  };
+
+  const post = async <T,>(url: string, body: object): Promise<T> => {
+    const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const payload = await response.json() as T & { error?: string };
+    if (!response.ok) throw new Error(payload.error);
+    return payload;
+  };
+
+  const submitOrder = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFailure('');
+    if (firstInvalid) { showMissing(); return; }
+    if (payment === 'paypal') return;
     setIsSubmitting(true);
-    const response = await fetch('/api/paypal/orders', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ items, customer, couponCode, ...totals })
-    });
-    const payload = await response.json() as { paypalOrderId?: string; orderId?: string; error?: string };
-    if (!response.ok || !payload.paypalOrderId || !payload.orderId) {
+    try {
+      if (payment === 'stripe') {
+        const { url } = await post<{ url?: string }>('/api/checkout', { mode: 'stripe_checkout', ...orderBody });
+        if (!url) throw new Error();
+        window.location.href = url;
+        return;
+      }
+      const { order } = await post<{ order?: { id: string } }>('/api/checkout', { mode: 'manual_order', ...orderBody });
+      if (!order) throw new Error();
+      router.push(`/checkout/success?order=${order.id}`);
+      clearCart();
+    } catch (error) {
+      setFailure(`${error instanceof Error && error.message ? `${error.message}. ` : ''}${payment === 'stripe' ? 'Il pagamento non è partito e non ti è stato addebitato nulla.' : 'La richiesta non risulta inviata.'} Il carrello è ancora qui: riprova tra poco.`);
       setIsSubmitting(false);
-      throw new Error(payload.error ?? 'Ordine PayPal non creato');
     }
-    paypalInternalOrderId.current = payload.orderId;
-    setPaypalOrderId(payload.paypalOrderId);
-    return payload.paypalOrderId;
-  }, [couponCode, customer, isValid, items, notify, totals]);
+  };
 
-  const capturePayPalOrder = useCallback(async (orderID: string) => {
-    const response = await fetch(`/api/paypal/orders/${orderID}/capture`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ orderId: paypalInternalOrderId.current })
-    });
-    const payload = await response.json() as { status?: string; orderId?: string; error?: string };
-    if (!response.ok || payload.status !== 'COMPLETED') throw new Error(payload.error ?? 'Pagamento PayPal non completato');
-    clearCart();
-    notify({ title: 'Pagamento PayPal completato', description: payload.orderId ?? paypalInternalOrderId.current, tone: 'success' });
-    router.push(`/checkout/success?order=${payload.orderId ?? paypalInternalOrderId.current}&payment=paypal`);
-  }, [clearCart, notify, router]);
+  // I pulsanti PayPal si disegnano una volta sola: leggono sempre l'ultimo stato da qui.
+  const paypalFlow = useRef({ create: async () => '', capture: async (_: string) => undefined as void });
+  paypalFlow.current = {
+    create: async () => {
+      if (firstInvalid) { showMissing(); throw new Error('Completa prima i tuoi dati'); }
+      const created = await post<{ paypalOrderId?: string; orderId?: string }>('/api/paypal/orders', orderBody);
+      if (!created.paypalOrderId || !created.orderId) throw new Error('Ordine PayPal non creato');
+      paypalInternalOrderId.current = created.orderId;
+      return created.paypalOrderId;
+    },
+    capture: async (paypalOrderId) => {
+      const captured = await post<{ status?: string; orderId?: string }>(`/api/paypal/orders/${paypalOrderId}/capture`, { orderId: paypalInternalOrderId.current });
+      if (captured.status !== 'COMPLETED') throw new Error('Pagamento PayPal non completato');
+      router.push(`/checkout/success?order=${captured.orderId ?? paypalInternalOrderId.current}&payment=paypal`);
+      clearCart();
+    }
+  };
 
   const renderPayPalButtons = useCallback(() => {
     const container = document.getElementById('paypal-button-container');
     if (!container || !window.paypal) return;
     container.innerHTML = '';
+    const onError = (error: unknown) => notify({ title: 'Pagamento PayPal non completato', description: error instanceof Error && error.message ? error.message : 'Riprova o scegli un altro metodo.', tone: 'warning' });
     void window.paypal.Buttons({
-      createOrder: createPayPalOrder,
-      onApprove: async (data) => {
-        try {
-          await capturePayPalOrder(data.orderID);
-        } catch (error) {
-          notify({ title: 'Pagamento PayPal non completato', description: error instanceof Error ? error.message : 'Riprova con carta o usa la richiesta assistita.', tone: 'warning' });
-        } finally {
-          setIsSubmitting(false);
-        }
-      },
-      onError: (error) => {
-        setIsSubmitting(false);
-        notify({ title: 'Errore PayPal', description: error instanceof Error ? error.message : 'Pagamento non avviato.', tone: 'warning' });
-      }
+      createOrder: () => paypalFlow.current.create(),
+      onApprove: async (data) => { try { await paypalFlow.current.capture(data.orderID); } catch (error) { onError(error); } },
+      onError
     }).render('#paypal-button-container');
-  }, [capturePayPalOrder, createPayPalOrder, notify]);
+  }, [notify]);
 
   useEffect(() => {
-    if (!paypalEnabled || paymentMethod !== 'paypal') return;
-    const scriptId = 'paypal-sdk';
-    if (!document.getElementById(scriptId)) {
-      const script = document.createElement('script');
-      script.id = scriptId;
+    if (!paypalEnabled || payment !== 'paypal') return;
+    const loaded = document.getElementById('paypal-sdk');
+    if (loaded && window.paypal) { renderPayPalButtons(); return; }
+    const script = (loaded as HTMLScriptElement | null) ?? document.createElement('script');
+    if (!loaded) {
+      script.id = 'paypal-sdk';
       script.src = `https://www.paypal.com/sdk/js?client-id=${process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID}&currency=EUR&intent=capture`;
       script.async = true;
-      script.dataset.namespace = 'paypal';
       document.body.appendChild(script);
-      script.addEventListener('load', renderPayPalButtons);
-      return () => script.removeEventListener('load', renderPayPalButtons);
     }
-    renderPayPalButtons();
-  }, [paymentMethod, renderPayPalButtons]);
+    script.addEventListener('load', renderPayPalButtons);
+    return () => script.removeEventListener('load', renderPayPalButtons);
+  }, [payment, renderPayPalButtons]);
 
-  const submitOrder = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (paymentMethod === 'stripe') {
-      if (!isValid) {
-        notify({ title: 'Completa i dati richiesti', description: 'Servono contatti e spedizione prima del pagamento.', tone: 'warning' });
-        return;
-      }
-      setIsSubmitting(true);
-      try {
-        const response = await fetch('/api/checkout', {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ mode: 'stripe_checkout', items, customer, couponCode, ...totals })
-        });
-        const payload = await response.json() as { url?: string; orderId?: string; error?: string };
-        if (!response.ok || !payload.url) throw new Error(payload.error ?? 'Checkout Stripe non creato');
-        window.location.href = payload.url;
-      } catch (error) {
-        setIsSubmitting(false);
-        notify({ title: 'Pagamento Stripe non avviato', description: error instanceof Error ? error.message : 'Riprova o usa la richiesta assistita.', tone: 'warning' });
-      }
-      return;
-    }
-    if (paymentMethod === 'paypal') {
-      notify({ title: 'Usa il bottone PayPal', description: 'Il pagamento PayPal si conferma dal box riepilogo.', tone: 'info' });
-      return;
-    }
-    if (!isValid) {
-      notify({ title: 'Completa i dati richiesti', description: "Servono contatti e indirizzo per preparare l'ordine.", tone: 'warning' });
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      const response = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ mode: 'manual_order', items, customer, couponCode, ...totals })
-      });
-      const payload = await response.json() as { order?: { id: string }; error?: string };
-      if (!response.ok || !payload.order) throw new Error(payload.error ?? 'Ordine non creato');
-      clearCart();
-      notify({ title: 'Richiesta ordine inviata', description: payload.order.id, tone: 'success' });
-      router.push(`/checkout/success?order=${payload.order.id}`);
-    } catch {
-      notify({ title: 'Invio non confermato', description: 'Contatta la boutique per verificare la richiesta. Il carrello è ancora disponibile.', tone: 'warning' });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  if (!items.length) {
+  if (!lines.length) {
     return (
-      <section className="container py-12">
-        <div className="surface p-10 text-center">
-          <h1 className="font-serif text-4xl sm:text-5xl">Nessun prodotto da ordinare</h1>
-          <p className="mt-3 text-ink/60">Scegli un profumo dal catalogo per proseguire.</p>
-        </div>
+      <section className="container grid min-h-[50vh] content-center justify-items-center py-12 text-center">
+        <h1 className="font-serif text-4xl sm:text-6xl">Il carrello è vuoto</h1>
+        <p className="mt-4 text-ink/75">Scegli un profumo per proseguire.</p>
+        <Button href="/products" className="mt-6">Scopri i profumi</Button>
       </section>
     );
   }
 
-  return (
-    <section className="container py-12">
-      <div className="grid gap-8 lg:grid-cols-[1fr_380px]">
-        <form onSubmit={submitOrder} className="surface p-6 sm:p-8">
-          <p className="text-sm font-semibold uppercase tracking-widest text-oud">Il tuo ordine</p>
-          <h1 className="mt-3 font-serif text-4xl sm:text-5xl">Dove spediamo?</h1>
-          <div className="mt-5 rounded-2xl border border-saffron/25 bg-saffron/10 p-4 text-sm leading-6 text-ink/70">
-            Inserisci i tuoi dati e scegli come pagare. Se hai bisogno di assistenza, puoi inviare una richiesta alla boutique.
-          </div>
-          <div className="mt-8 grid gap-4 sm:grid-cols-2">
-            <Field label="Nome e cognome" value={customer.fullName} onChange={(value) => updateField('fullName', value)} />
-            <Field label="Email" type="email" value={customer.email} onChange={(value) => updateField('email', value)} />
-            <Field label="Telefono" value={customer.phone} onChange={(value) => updateField('phone', value)} />
-            <Field label="CAP" value={customer.zip} onChange={(value) => updateField('zip', value)} />
-            <Field label="Indirizzo" className="sm:col-span-2" value={customer.address} onChange={(value) => updateField('address', value)} />
-            <Field label="Città" value={customer.city} onChange={(value) => updateField('city', value)} />
-            <label className="grid gap-2 sm:col-span-2">
-              <span className="text-sm font-semibold">Note per la boutique</span>
-              <textarea value={customer.notes} onChange={(event) => updateField('notes', event.target.value)} className="field min-h-28" />
-            </label>
-          </div>
-          <button className="btn btn-primary mt-8 w-full" disabled={!isValid || isSubmitting || paymentMethod === 'paypal'}>
-            {paymentMethod === 'paypal' ? 'Continua con il pulsante PayPal' : paymentMethod === 'stripe' ? isSubmitting ? 'Apertura pagamento...' : 'Paga ora con carta' : isSubmitting ? 'Invio richiesta...' : 'Invia richiesta assistita'}
-          </button>
-        </form>
-        <aside className="h-fit surface p-6">
-          <div className="flex items-center gap-2 text-sage"><ShieldCheck size={20} /><span className="text-sm font-semibold">Pagamento protetto</span></div>
-          <p className="mt-4 font-serif text-3xl">Riepilogo</p>
-          <div className="mt-5 grid gap-3 text-sm">
-            {items.map((item) => {
-              const product = products.find((entry) => entry.id === item.productId);
-              if (!product) return null;
-              return <div key={item.productId} className="flex justify-between gap-3"><span>{product.name} x {item.quantity}</span><span>{formatPrice(product.price * item.quantity)}</span></div>;
-            })}
-            <div className="flex justify-between border-t border-ink/10 pt-3"><span>Sconto</span><span>-{formatPrice(totals.discount)}</span></div>
-            <div className="flex justify-between"><span>Spedizione</span><span>{totals.shipping ? formatPrice(totals.shipping) : 'Gratis'}</span></div>
-            <div className="flex justify-between text-lg font-semibold"><span>Totale</span><span>{formatPrice(totals.total)}</span></div>
-          </div>
-          <div className="mt-5 rounded-2xl bg-mist p-3 text-xs leading-5 text-ink/60">
-            <p className="flex items-center gap-2 font-semibold text-ink"><MessageCircle size={15} /> Preparazione dell’ordine</p>
-            <p className="mt-1">Prepariamo gli ordini dopo la conferma del pagamento. Per una richiesta assistita, ti contattiamo prima di procedere.</p>
-          </div>
+  const input = (name: TextField, label: string, props: React.InputHTMLAttributes<HTMLInputElement>, className = '') => {
+    const error = checked[name] && !isFieldValid(name) ? rules[name].message : '';
+    return (
+      <label className={`grid content-start gap-1.5 text-sm font-semibold ${className}`}>{label}
+        <input
+          name={name} className={`field min-w-0 !text-base font-normal ${error ? '!border-oud' : ''}`} value={customer[name] ?? ''}
+          aria-invalid={Boolean(error)} aria-describedby={error ? `${name}-errore` : undefined}
+          onChange={(event) => setCustomer((current) => ({ ...current, [name]: event.target.value }))}
+          onBlur={(event) => { if (event.target.value) setChecked((current) => ({ ...current, [name]: true })); }} {...props}
+        />
+        {error ? <span id={`${name}-errore`} className="font-normal text-oud">{error}</span> : null}
+      </label>
+    );
+  };
 
-          <div className="mt-5 surface p-4">
-            <p className="flex items-center gap-2 text-sm font-semibold"><CreditCard size={17} /> Come preferisci pagare?</p>
-            <div className="mt-3 grid gap-2">
-              <PaymentChoice
-                label="Chiedi assistenza per l’ordine"
-                description="Ti contattiamo per verificare i prodotti e concordare il pagamento."
-                checked={paymentMethod === 'manual'}
-                onChange={() => setPaymentMethod('manual')}
-              />
-              <PaymentChoice
-                label="Carta di pagamento"
-                description={stripeEnabled ? 'Prosegui su Stripe per scegliere tra i metodi di pagamento disponibili.' : 'Metodo temporaneamente non disponibile.'}
-                checked={paymentMethod === 'stripe'}
-                disabled={!stripeEnabled}
-                onChange={() => setPaymentMethod('stripe')}
-              />
-              <PaymentChoice
-                label="PayPal"
-                description={paypalEnabled ? 'Paga dal tuo account PayPal.' : 'Metodo temporaneamente non disponibile.'}
-                checked={paymentMethod === 'paypal'}
-                disabled={!paypalEnabled}
-                onChange={() => setPaymentMethod('paypal')}
-              />
+  const payments = [
+    ...(stripeEnabled ? [{ id: 'stripe' as const, icon: CreditCard, label: 'Carta', detail: 'Paghi sulla pagina protetta di Stripe.' }] : []),
+    ...(paypalEnabled ? [{ id: 'paypal' as const, icon: Wallet, label: 'PayPal', detail: 'Paghi con il tuo account PayPal.' }] : []),
+    { id: 'manual' as const, icon: MessageCircle, label: 'Prima parliamone', detail: 'Invii la richiesta senza pagare. Ti contattiamo noi per conferma e pagamento.' }
+  ];
+
+  return (
+    <section className="container py-8 sm:py-12">
+      <h1 className="font-serif text-4xl sm:text-6xl">Completa l’ordine</h1>
+      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px] lg:gap-14">
+        <form ref={form} onSubmit={(event) => void submitOrder(event)} noValidate className="grid content-start gap-10">
+          <fieldset>
+            <legend className="font-serif text-3xl">Come vuoi riceverlo?</legend>
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <Choice name="delivery" icon={Truck} label="Spedizione a casa" detail="In tutta Italia" checked={delivery === 'shipping'} onChange={() => setDelivery('shipping')} />
+              <Choice name="delivery" icon={Store} label="Ritiro in boutique" detail={`Gratis, ${boutique.address}`} checked={delivery === 'pickup'} onChange={() => setDelivery('pickup')} />
             </div>
-            {paymentMethod === 'paypal' && paypalEnabled ? (
-              <div className="mt-4">
-                <div id="paypal-button-container" />
-                {paypalOrderId ? <p className="mt-2 text-xs text-ink/50">Riferimento PayPal: {paypalOrderId}</p> : null}
-              </div>
-            ) : null}
+          </fieldset>
+
+          <fieldset>
+            <legend className="font-serif text-3xl">I tuoi dati</legend>
+            <div className="mt-4 grid gap-4 sm:grid-cols-6">
+              {input('fullName', 'Nome e cognome', { autoComplete: 'name' }, 'sm:col-span-6')}
+              {input('email', 'Email', { type: 'email', autoComplete: 'email', inputMode: 'email' }, 'sm:col-span-3')}
+              {input('phone', 'Telefono', { type: 'tel', autoComplete: 'tel' }, 'sm:col-span-3')}
+              {delivery === 'shipping' ? <>
+                {input('address', 'Via e numero civico', { autoComplete: 'street-address' }, 'sm:col-span-6')}
+                {input('zip', 'CAP', { autoComplete: 'postal-code', inputMode: 'numeric', maxLength: 5 }, 'sm:col-span-2')}
+                {input('city', 'Città', { autoComplete: 'address-level2' }, 'sm:col-span-4')}
+              </> : null}
+            </div>
+            <details className="mt-3"><summary className="inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold underline decoration-ink/30 underline-offset-4">Aggiungi una nota per la boutique</summary>
+              <textarea aria-label="Nota per la boutique" maxLength={2000} value={customer.notes} onChange={(event) => setCustomer((current) => ({ ...current, notes: event.target.value }))} className="field min-h-24 w-full !text-base" placeholder="Per esempio: è un regalo" />
+            </details>
+          </fieldset>
+
+          <fieldset>
+            <legend className="font-serif text-3xl">Come vuoi pagare?</legend>
+            <div className="mt-4 grid gap-3">{payments.map(({ id, ...choice }) => <Choice key={id} name="payment" {...choice} checked={payment === id} onChange={() => setPayment(id)} />)}</div>
+          </fieldset>
+
+          <div>
+            <p role="alert" className={failure ? 'mb-4 rounded-2xl border border-oud/30 bg-oud/5 p-4 text-sm' : ''}>{failure}</p>
+            {payment === 'paypal' ? <div id="paypal-button-container" /> : (
+              <button type="submit" className="btn btn-primary w-full !min-h-14 !text-base" disabled={isSubmitting}>
+                {payment === 'stripe' ? <Lock size={18} aria-hidden="true" /> : null}
+                {isSubmitting ? 'Un momento…' : payment === 'stripe' ? `Paga ${formatPrice(totals.total)}` : 'Invia la richiesta'}
+              </button>
+            )}
+            <p className="mt-3 text-center text-sm text-ink/70">Proseguendo accetti i <a href="/terms" target="_blank" className="underline underline-offset-4">termini di vendita</a> e l’<a href="/privacy" target="_blank" className="underline underline-offset-4">informativa privacy</a>.</p>
           </div>
+        </form>
+
+        <aside aria-label="Riepilogo dell’ordine" className="surface row-start-1 h-fit p-5 sm:p-6 lg:sticky lg:top-24 lg:col-start-2">
+          <ul className="grid gap-3">
+            {lines.map(({ item, product }) => (
+              <li key={product.id} className="flex items-center gap-3 text-sm">
+                <span className="relative h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="56px" className="object-cover" /></span>
+                <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{product.name}</span><span className="text-ink/70">{item.quantity === 1 ? '1 pezzo' : `${item.quantity} pezzi`}</span></span>
+                <span className="font-semibold tabular-nums">{formatPrice(product.price * item.quantity)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-4 border-t border-ink/10 pt-2"><CouponField /></div>
+          <div className="mt-3"><TotalsList totals={totals} delivery={delivery} /></div>
         </aside>
       </div>
     </section>
   );
 }
 
-function PaymentChoice({
-  label,
-  description,
-  checked,
-  disabled,
-  onChange
-}: {
-  label: string;
-  description: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: () => void;
-}) {
+function Choice({ name, icon: Icon, label, detail, checked, onChange }: { name: string; icon: typeof Truck; label: string; detail: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className={`flex gap-3 rounded-2xl border p-4 text-sm transition ${checked ? 'border-oud/35 bg-oud/8' : 'border-ink/10 bg-white'} ${disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer hover:bg-mist'}`}>
-      <input type="radio" checked={checked} disabled={disabled} onChange={onChange} className="mt-1" />
-      <span>
-        <span className="block font-semibold">{label}</span>
-        <span className="mt-1 block text-xs leading-5 text-ink/55">{description}</span>
-      </span>
-    </label>
-  );
-}
-
-function Field({ label, value, onChange, type = 'text', className = '' }: { label: string; value: string; onChange: (value: string) => void; type?: string; className?: string }) {
-  return (
-    <label className={`grid gap-2 ${className}`}>
-      <span className="text-sm font-semibold">{label}</span>
-      <input type={type} value={value} onChange={(event) => onChange(event.target.value)} className="field" />
+    <label className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-4 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-saffron ${checked ? 'border-oud bg-oud/5' : 'border-ink/20 bg-[#fffdf9] hover:border-saffron'}`}>
+      <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
+      <Icon size={22} className={`mt-0.5 shrink-0 ${checked ? 'text-oud' : 'text-ink/65'}`} aria-hidden="true" />
+      <span className="min-w-0 flex-1"><span className="block font-semibold">{label}</span><span className="mt-0.5 block text-sm leading-5 text-ink/75">{detail}</span></span>
+      <span aria-hidden="true" className={`mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 ${checked ? 'border-[6px] border-oud' : 'border-ink/30'}`} />
     </label>
   );
 }

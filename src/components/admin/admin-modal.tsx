@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useRef } from 'react';
 import { X } from 'lucide-react';
 
 type AdminModalProps = {
@@ -11,31 +12,38 @@ type AdminModalProps = {
   size?: 'md' | 'lg' | 'xl';
 };
 
-const sizes = {
-  md: 'max-w-xl',
-  lg: 'max-w-3xl',
-  xl: 'max-w-5xl'
-};
+const sizes = { md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
 
 export function AdminModal({ title, description, isOpen, onClose, children, size = 'lg' }: AdminModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const element = dialog.current;
+    if (!isOpen || !element) return;
+    element.showModal();
+    document.body.style.overflow = 'hidden';
+    return () => { element.close(); document.body.style.overflow = ''; };
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4">
-      <section role="dialog" aria-modal="true" aria-label={title} className={`max-h-[92svh] w-full overflow-hidden rounded border border-ink/10 bg-cream shadow-soft ${sizes[size]}`}>
-        <div className="flex items-start justify-between gap-4 border-b border-ink/10 bg-white p-5">
+    <dialog
+      ref={dialog}
+      aria-label={title}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      className={`m-auto max-h-[94dvh] w-[calc(100%-16px)] overflow-hidden rounded-[20px] border border-ink/10 bg-cream p-0 text-ink shadow-soft backdrop:bg-ink/55 sm:w-[calc(100%-32px)] ${sizes[size]}`}
+    >
+      <div className="flex max-h-[94dvh] flex-col">
+        <div className="flex items-start justify-between gap-4 border-b border-ink/10 bg-white px-5 py-4">
           <div>
             <h2 className="font-serif text-3xl">{title}</h2>
-            {description ? <p className="mt-2 text-sm leading-6 text-ink/60">{description}</p> : null}
+            {description ? <p className="mt-1 text-sm leading-6 text-ink/70">{description}</p> : null}
           </div>
-          <button type="button" aria-label="Chiudi modale" className="rounded p-2 text-ink/65 transition hover:bg-mist hover:text-ink" onClick={onClose}>
-            <X size={20} />
-          </button>
+          <button type="button" aria-label="Chiudi" className="icon-btn" onClick={onClose}><X size={20} /></button>
         </div>
-        <div className="max-h-[calc(92svh-104px)] overflow-y-auto p-5">
-          {children}
-        </div>
-      </section>
-    </div>
+        <div className="overflow-y-auto overscroll-contain p-4 sm:p-5">{children}</div>
+      </div>
+    </dialog>
   );
 }

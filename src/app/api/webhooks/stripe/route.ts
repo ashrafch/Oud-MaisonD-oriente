@@ -32,7 +32,7 @@ export async function POST(request: Request) {
         fulfillmentStatus: 'ready_to_prepare',
         shippingStatus: 'not_ready',
         stripeCheckoutSessionId: session.id,
-        internalNotes: `Pagamento Stripe confermato. Sessione: ${session.id}`
+        paymentNote: `Pagamento Stripe confermato. Sessione: ${session.id}`
       });
       await decrementStockForPaidOrder(orderId);
       await sendStripePaymentConfirmedEmails(orderId);
@@ -50,7 +50,7 @@ export async function POST(request: Request) {
         paymentStatus: 'failed',
         fulfillmentStatus: 'blocked',
         stripeCheckoutSessionId: session.id,
-        internalNotes: `Checkout Stripe scaduto. Sessione: ${session.id}`
+        paymentNote: `Checkout Stripe scaduto. Sessione: ${session.id}`
       });
     }
   }
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
         orderId,
         paymentStatus: 'failed',
         fulfillmentStatus: 'blocked',
-        internalNotes: `Pagamento Stripe fallito. PaymentIntent: ${paymentIntent.id}`,
+        paymentNote: `Pagamento Stripe fallito. PaymentIntent: ${paymentIntent.id}`,
         expectedPaymentStatuses: ['pending']
       });
     }
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
             status: 'refunded',
             paymentStatus: 'refunded',
             fulfillmentStatus: 'blocked',
-            internalNotes: `Rimborso Stripe elaborato. Charge: ${charge.id}`
+            paymentNote: `Rimborso Stripe elaborato. Charge: ${charge.id}`
           });
           await restoreStockForRefundedOrder(orderId);
           await sendOrderRefundedEmail(orderId);

@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
 
 export default function CheckoutCancelPage() {
-  return <section className="container py-16"><h1 className="font-serif text-5xl">Pagamento annullato</h1><p className="mt-4 text-ink/65">Il carrello è ancora disponibile.</p><Button href="/cart" className="mt-6">Torna al carrello</Button></section>;
+  return <section className="container grid min-h-[50vh] content-center justify-items-center py-16 text-center"><h1 className="font-serif text-4xl sm:text-6xl">Pagamento annullato</h1><p className="mt-4 text-ink/75">Non ti è stato addebitato nulla e il carrello è ancora qui.</p><Button href="/checkout" className="mt-6">Riprova il pagamento</Button></section>;
 }

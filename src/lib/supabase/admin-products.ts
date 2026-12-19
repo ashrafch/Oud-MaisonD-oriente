@@ -6,11 +6,10 @@ type SupabaseServiceClient = any;
 
 function toDbProduct(product: Product) {
   const dbProduct = {
-    id: product.id && product.id.length === 36 ? product.id : undefined,
     slug: product.slug,
     name: product.name,
     brand: product.brand,
-    status: 'published',
+    status: product.status === 'hidden' ? 'hidden' : product.stock > 0 ? 'published' : 'sold_out',
     price: product.price,
     compare_at_price: product.compareAtPrice ?? null,
     stock: product.stock,
@@ -37,33 +36,27 @@ export async function upsertAdminProduct(product: Product) {
   const supabase = createSupabaseServiceClient() as SupabaseServiceClient;
   if (!supabase) throw new Error('Supabase service client non configurato');
 
-  const { data, error } = await supabase
-    .from('products')
-    .upsert(toDbProduct(product), { onConflict: 'slug' })
-    .select('id')
-    .single();
+  const isExisting = /^[0-9a-f-]{36}$/i.test(product.id);
+  const table = supabase.from('products');
+  const { data, error } = await (isExisting
+    ? table.update(toDbProduct(product)).eq('id', product.id)
+    : table.insert(toDbProduct(product))
+  ).select('id').single();
+  if (error?.code === '23505') throw new Error('Esiste già un prodotto con questo indirizzo web: cambia il nome o l’indirizzo');
   if (error) throw error;
 
   const productId = data.id as string;
 
-  const { data: category, error: categoryError } = await supabase
-    .from('categories')
-    .select('id')
-    .eq('slug', product.category)
-    .single();
-
-  if (categoryError) {
-    console.error(`[upsertAdminProduct] category lookup failed for slug="${product.category}":`, categoryError.message);
-  }
-
-  if (category?.id) {
-    const { error: catDeleteError } = await supabase.from('product_categories').delete().eq('product_id', productId);
-    if (catDeleteError) console.error('[upsertAdminProduct] product_categories delete failed:', catDeleteError.message);
-
-    const { error: catInsertError } = await supabase.from('product_categories').insert({ product_id: productId, category_id: category.id });
-    if (catInsertError) console.error('[upsertAdminProduct] product_categories insert failed:', catInsertError.message);
-  } else {
-    console.warn(`[upsertAdminProduct] category not found for slug="${product.category}" — product saved without category link`);
+  const slugs = [...new Set([product.category, ...product.categories])];
+  const { data: categories, error: categoryError } = await supabase.from('categories').select('id, slug').in('slug', slugs);
+  if (categoryError) throw categoryError;
+  // Si sostituiscono i legami solo se ne abbiamo di nuovi: un prodotto senza categorie sparirebbe dal menu.
+  if (categories?.length) {
+    const { error: deleteError } = await supabase.from('product_categories').delete().eq('product_id', productId);
+    if (deleteError) throw deleteError;
+    const { error: insertError } = await supabase.from('product_categories')
+      .insert(categories.map((category: { id: string }) => ({ product_id: productId, category_id: category.id })));
+    if (insertError) throw insertError;
   }
 
   // Skip base64 data URLs — they cannot be stored reliably in Supabase and break storefront rendering
@@ -82,6 +75,16 @@ export async function upsertAdminProduct(product: Product) {
   }
 
   return productId;
+}
+
+export async function setAdminProductVisibility(productId: string, visible: boolean) {
+  const supabase = createSupabaseServiceClient() as SupabaseServiceClient;
+  if (!supabase) throw new Error('Supabase service client non configurato');
+  const { data, error } = await supabase.from('products').select('stock').eq('id', productId).single();
+  if (error) throw error;
+  const status = !visible ? 'hidden' : data.stock > 0 ? 'published' : 'sold_out';
+  const { error: saveError } = await supabase.from('products').update({ status, updated_at: new Date().toISOString() }).eq('id', productId);
+  if (saveError) throw saveError;
 }
 
 export async function softDeleteAdminProduct(productId: string) {

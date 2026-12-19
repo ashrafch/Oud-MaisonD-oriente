@@ -1,10 +1,12 @@
+import { boutique } from '@/data/boutique';
 import type { LegalPageContent } from '@/components/storefront/legal-page';
 
 const updatedAt = '10 giugno 2026';
 const seller = "OUDÉ Maison D’Oriente";
 const address = 'Via Farini 26/D, 40124 Bologna (BO)';
-const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL || 'ordini@oude.example';
-const whatsapp = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '393331234567';
+const email = process.env.NEXT_PUBLIC_CONTACT_EMAIL;
+const emailContact = email ?? 'i recapiti nella pagina Contatti';
+const whatsapp = boutique.whatsapp ? `+${boutique.whatsapp}` : undefined;
 const fiscalData = process.env.NEXT_PUBLIC_BUSINESS_FISCAL_DATA || 'Dati fiscali, P.IVA e titolare da completare prima della pubblicazione';
 
 export const legalPages: Record<string, LegalPageContent> = {
@@ -15,7 +17,7 @@ export const legalPages: Record<string, LegalPageContent> = {
     sections: [
       { title: 'La boutique', body: [`Oud, note dolci, fiori e muschi: il nostro catalogo raccoglie profumi di diversi marchi. Se hai un dubbio o cerchi un regalo, raccontaci cosa ti piace e quanto vuoi spendere.`] },
       { title: 'Come lavoriamo', body: ['Nelle schede trovi le note, l’intensità e la disponibilità dei profumi. La durata è indicativa: cambia con la pelle, il clima e la quantità applicata.'] },
-      { title: 'Assistenza', body: [`Per un consiglio o una domanda sul tuo ordine, scrivici a ${email} o su WhatsApp al ${whatsapp}.`] }
+      { title: 'Assistenza', body: [`Per un consiglio o una domanda sul tuo ordine, ${[email && `scrivici a ${email}`, whatsapp && `scrivici su WhatsApp al ${whatsapp}`, 'passa in boutique'].filter(Boolean).join(' o ')}.`] }
     ]
   },
   contact: {
@@ -23,7 +25,7 @@ export const legalPages: Record<string, LegalPageContent> = {
     updatedAt: '20 novembre 2026',
     intro: 'Hai un dubbio su un profumo o sul tuo ordine? Scrivici: ti rispondiamo dalla boutique.',
     sections: [
-      { title: 'Recapiti', body: [`Negozio: ${seller}. Indirizzo: ${address}. Email: ${email}. WhatsApp: ${whatsapp}.`] },
+      { title: 'Recapiti', body: [`Negozio: ${seller}. Indirizzo: ${address}.`, ...(email ? [`Email: ${email}`] : []), ...(whatsapp ? [`WhatsApp: ${whatsapp}`] : [])] },
       { title: 'Orari di risposta', body: ['Rispondiamo a email e messaggi WhatsApp nei giorni lavorativi. Per informazioni su un acquisto, indica il numero ordine.'] },
       { title: 'Dati aziendali', body: [fiscalData] }
     ]
@@ -73,7 +75,7 @@ export const legalPages: Record<string, LegalPageContent> = {
     updatedAt,
     intro: 'Informativa sul trattamento dei dati personali degli utenti che navigano il sito, inviano richieste o effettuano ordini.',
     sections: [
-      { title: 'Titolare del trattamento', body: [`Titolare: ${seller}. Sede/negozio: ${address}. Contatto privacy: ${email}. ${fiscalData}.`] },
+      { title: 'Titolare del trattamento', body: [`Titolare: ${seller}. Sede/negozio: ${address}. Contatto privacy: ${emailContact}. ${fiscalData}.`] },
       { title: 'Dati trattati', body: ['Possiamo trattare dati di navigazione, dati di contatto, dati necessari alla gestione dell ordine, indirizzo di spedizione, telefono, email, contenuto delle comunicazioni e dati tecnici necessari alla sicurezza del sito.'] },
       { title: 'Finalita', body: ['I dati sono trattati per rispondere alle richieste, gestire ordini, pagamenti e spedizioni, fornire assistenza, adempiere obblighi fiscali e contabili, prevenire abusi e migliorare il servizio. Newsletter e marketing diretto richiedono consenso o altra base giuridica applicabile.'] },
       { title: 'Base giuridica', body: ['Le basi giuridiche includono esecuzione di misure precontrattuali o contrattuali, obblighi di legge, legittimo interesse alla sicurezza e gestione del servizio, e consenso quando richiesto.'] },
@@ -89,8 +91,8 @@ export const legalPages: Record<string, LegalPageContent> = {
     intro: 'Le informazioni utili per scegliere e acquistare.',
     sections: [
       { title: 'Come posso pagare?', body: ['Puoi pagare con carta tramite Stripe. Se preferisci parlare con noi prima di acquistare, scegli la richiesta assistita: ti contatteremo per concordare i prossimi passi.'] },
-      { title: 'Quando viene preparato l’ordine?', body: ['Prepariamo gli ordini dopo la conferma del pagamento. Conserva il numero mostrato nella pagina di conferma: ci aiuta a ritrovare il tuo acquisto se ci contatti.'] },
-      { title: 'Posso chiedere consiglio prima di comprare?', body: [`Certo. Scrivici su WhatsApp al ${whatsapp}: dicci quali profumi o note ti piacciono e quanto vuoi spendere.`] },
+      { title: 'Quando viene preparato l’ordine?', body: ['Prepariamo gli ordini dopo la conferma del pagamento. Conserva il codice mostrato nella pagina di conferma: con quello e la tua email puoi vedere a che punto è nella pagina Segui il tuo ordine.'] },
+      { title: 'Posso chiedere consiglio prima di comprare?', body: [`Certo. ${whatsapp ? `Scrivici su WhatsApp al ${whatsapp}` : 'Contattaci o passa in boutique'}: dicci quali profumi o note ti piacciono e quanto vuoi spendere.`] },
       { title: 'Quanto dura un profumo?', body: ['La durata indicata nella scheda è orientativa. Dipende dalla pelle, dal clima, dalla quantità applicata e dalla concentrazione del profumo.'] },
       { title: 'Posso restituire un profumo aperto?', body: ['Per motivi igienici i prodotti sigillati aperti possono non essere idonei al reso. In caso di difetto o prodotto errato contatta subito il negozio.'] },
       { title: 'I coupon sono cumulabili?', body: ['Puoi inserire un codice sconto nel carrello. Se è valido, lo sconto compare nel riepilogo prima del pagamento. Si può usare un solo codice per ordine.'] }

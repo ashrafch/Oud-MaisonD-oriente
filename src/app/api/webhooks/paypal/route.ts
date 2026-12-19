@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
 import { paypalRequest } from '@/lib/paypal/server';
+import { decrementStockForPaidOrder } from '@/lib/supabase/fulfillment';
 import { updateSupabaseOrder } from '@/lib/supabase/orders';
 
 type PayPalWebhookEvent = {
@@ -49,12 +50,14 @@ export async function POST(request: Request) {
   if (internalOrderId && body.event_type === 'PAYMENT.CAPTURE.COMPLETED') {
     await updateSupabaseOrder({
       orderId: internalOrderId,
+      expectedPaymentStatuses: ['pending', 'failed'],
       status: 'paid',
       paymentStatus: 'paid',
       fulfillmentStatus: 'ready_to_prepare',
       shippingStatus: 'not_ready',
-      internalNotes: `Pagamento PayPal confermato da webhook. Capture: ${body.resource?.id ?? 'n/d'}`
+      paymentNote: `Pagamento PayPal confermato da webhook. Capture: ${body.resource?.id ?? 'n/d'}`
     });
+    await decrementStockForPaidOrder(internalOrderId);
   }
 
   if (internalOrderId && body.event_type === 'PAYMENT.CAPTURE.DENIED') {
@@ -62,7 +65,7 @@ export async function POST(request: Request) {
       orderId: internalOrderId,
       paymentStatus: 'failed',
       fulfillmentStatus: 'blocked',
-      internalNotes: `Pagamento PayPal negato da webhook. Capture: ${body.resource?.id ?? 'n/d'}`
+      paymentNote: `Pagamento PayPal negato da webhook. Capture: ${body.resource?.id ?? 'n/d'}`
     });
   }
 

@@ -1,5 +1,7 @@
-import type { CartItem, CustomerDraft } from '@/lib/cart/store';
+import type { CartItem, CustomerDraft, DeliveryMethod } from '@/lib/cart/store';
 import { formatPrice } from '@/lib/cart/store';
+import { orderCode } from '@/lib/orders/workflow';
+import { boutique } from '@/data/boutique';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
 import type { Product } from '@/types/catalog';
 
@@ -44,6 +46,8 @@ type StoredOrderNotes = {
   stripePaymentEmailSentAt?: string;
   preparingEmailSentAt?: string;
   shippedEmailSentAt?: string;
+  pickupReadyEmailSentAt?: string;
+  deliveryMethod?: DeliveryMethod;
   refundEmailSentAt?: string;
 };
 
@@ -114,8 +118,9 @@ function renderCustomerOrderHtml(input: OrderEmailInput) {
       <h2 style="font-family:Georgia,serif;font-size:24px;">Riepilogo ordine</h2>
       <table style="width:100%;border-collapse:collapse;">${rows}</table>
       <p>Subtotale: ${formatPrice(input.subtotal)}<br/>Sconto: -${formatPrice(input.discount)}<br/>Spedizione: ${input.shipping ? formatPrice(input.shipping) : 'Gratis'}<br/><strong>Totale: ${formatPrice(input.total)}</strong></p>
-      <h2 style="font-family:Georgia,serif;font-size:24px;">Spedizione</h2>
-      <p>${escapeHtml(input.customer.address)}, ${escapeHtml(input.customer.zip)} ${escapeHtml(input.customer.city)}<br/>Telefono: ${escapeHtml(input.customer.phone)}</p>
+      <h2 style="font-family:Georgia,serif;font-size:24px;">Consegna</h2>
+      <p>${deliveryBlock(input.customer, input.customer.phone)}</p>
+      ${trackingLink(input.orderId)}
       <p style="margin-top:24px;color:#6b5a52;font-size:14px;">Questa email conferma la ricezione della richiesta assistita. Per pagare subito online puoi usare il checkout con carta; per questa richiesta il negozio ti contattera per completare i passaggi necessari.</p>
       </div>
     </div>
@@ -135,7 +140,7 @@ function renderOwnerOrderHtml(input: OrderEmailInput) {
       <p><strong>Cliente:</strong> ${escapeHtml(input.customer.fullName)}<br/>
       <strong>Email:</strong> ${escapeHtml(input.customer.email)}<br/>
       <strong>Telefono:</strong> ${escapeHtml(input.customer.phone)}</p>
-      <p><strong>Indirizzo:</strong> ${escapeHtml(input.customer.address)}, ${escapeHtml(input.customer.zip)} ${escapeHtml(input.customer.city)}</p>
+      <p><strong>Consegna:</strong> ${deliveryBlock(input.customer)}</p>
       ${input.customer.notes ? `<p><strong>Note cliente:</strong><br/>${escapeHtml(input.customer.notes)}</p>` : ''}
       <h2 style="font-family:Georgia,serif;">Prodotti</h2>
       <table style="width:100%;border-collapse:collapse;">
@@ -217,8 +222,9 @@ function renderStripePaidCustomerHtml(order: PaidOrderRow, notes: StoredOrderNot
         <h2 style="font-family:Georgia,serif;font-size:24px;">Riepilogo ordine</h2>
         <table style="width:100%;border-collapse:collapse;">${rows}</table>
         <p>Subtotale: ${formatPrice(subtotal)}<br/>Sconto: -${formatPrice(discount)}<br/>Spedizione: ${shipping ? formatPrice(shipping) : 'Gratis'}<br/><strong>Totale pagato: ${formatPrice(Number(order.total_amount))}</strong></p>
-        <h2 style="font-family:Georgia,serif;font-size:24px;">Spedizione</h2>
-        <p>${escapeHtml(notes.address ?? '')}, ${escapeHtml(notes.zip ?? '')} ${escapeHtml(notes.city ?? '')}<br/>Telefono: ${escapeHtml(order.customers?.phone ?? '')}</p>
+        <h2 style="font-family:Georgia,serif;font-size:24px;">Consegna</h2>
+        <p>${deliveryBlock(notes, order.customers?.phone)}</p>
+        ${trackingLink(order.id)}
         <p style="margin-top:24px;color:#6b5a52;font-size:14px;">Per modifiche urgenti o assistenza rispondi a questa email indicando il numero ordine.</p>
       </div>
     </div>
@@ -237,7 +243,7 @@ function renderStripePaidOwnerHtml(order: PaidOrderRow, notes: StoredOrderNotes)
       <p><strong>Cliente:</strong> ${escapeHtml(order.customers?.full_name ?? '')}<br/>
       <strong>Email:</strong> ${escapeHtml(order.customers?.email ?? '')}<br/>
       <strong>Telefono:</strong> ${escapeHtml(order.customers?.phone ?? '')}</p>
-      <p><strong>Indirizzo:</strong> ${escapeHtml(notes.address ?? '')}, ${escapeHtml(notes.zip ?? '')} ${escapeHtml(notes.city ?? '')}</p>
+      <p><strong>Consegna:</strong> ${deliveryBlock(notes)}</p>
       <h2 style="font-family:Georgia,serif;">Prodotti</h2>
       <table style="width:100%;border-collapse:collapse;">
         <thead><tr><th style="text-align:left;">Prodotto</th><th>Qta</th><th style="text-align:right;">Totale</th></tr></thead>
@@ -292,55 +298,47 @@ async function markEmailSent(supabase: any, orderId: string, notes: StoredOrderN
     .eq('id', orderId);
 }
 
-export async function sendOrderPreparingEmail(orderId: string) {
+export const sendOrderPreparingEmail = (orderId: string) => sendStageEmail(orderId, 'preparingEmailSentAt', 'Il tuo ordine è in preparazione', renderPreparingHtml);
+export const sendOrderShippedEmail = (orderId: string) => sendStageEmail(orderId, 'shippedEmailSentAt', 'Il tuo ordine è stato spedito', renderShippedHtml);
+export const sendOrderPickupReadyEmail = (orderId: string) => sendStageEmail(orderId, 'pickupReadyEmailSentAt', 'Il tuo ordine è pronto per il ritiro', renderPickupReadyHtml);
+
+type StageOrder = PaidOrderRow & { tracking_code?: string | null };
+
+async function sendStageEmail(
+  orderId: string,
+  flag: 'preparingEmailSentAt' | 'shippedEmailSentAt' | 'pickupReadyEmailSentAt',
+  subject: string,
+  render: (order: StageOrder, notes: StoredOrderNotes) => string
+): Promise<{ sent: boolean }> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.ORDER_EMAIL_FROM || 'OUDE Maison D Oriente <ordini@oude.example>';
-  if (!apiKey) return { skipped: true };
-
   const supabase = createSupabaseServiceClient() as any;
-  if (!supabase) return { skipped: true };
-
+  if (!apiKey || !supabase) return { sent: false };
   const order = await fetchOrderForEmail(orderId);
-  if (!order || !order.customers?.email) return { skipped: true };
-
+  if (!order?.customers?.email) return { sent: false };
   const notes = parseStoredOrderNotes(order.internal_notes);
-  if (notes.preparingEmailSentAt) return { skipped: true };
-
-  const html = renderPreparingHtml(order, notes);
+  if (notes[flag]) return { sent: true };
   try {
-    await sendEmail({ apiKey, from, to: order.customers.email, subject: `Il tuo ordine è in preparazione — ${order.id}`, html });
-    const sentAt = new Date().toISOString();
-    await markEmailSent(supabase, orderId, notes, 'preparingEmailSentAt', sentAt);
+    await sendEmail({ apiKey, from, to: order.customers.email, subject: `${subject} — ${orderCode(order.id)}`, html: render(order, notes) });
+    await markEmailSent(supabase, orderId, notes, flag, new Date().toISOString());
+    return { sent: true };
   } catch (err) {
-    console.error('Preparing email failed', err);
+    console.error('Order stage email failed', flag, err);
+    return { sent: false };
   }
-  return { skipped: false };
 }
 
-export async function sendOrderShippedEmail(orderId: string) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.ORDER_EMAIL_FROM || 'OUDE Maison D Oriente <ordini@oude.example>';
-  if (!apiKey) return { skipped: true };
+function trackingLink(orderId: string) {
+  const site = process.env.NEXT_PUBLIC_SITE_URL;
+  if (!site) return '';
+  return `<p style="margin-top:20px;"><a href="${site}/track?codice=${orderCode(orderId)}" style="display:inline-block;background:#741d12;color:#fff;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:700;">Segui il tuo ordine</a><br/><span style="color:#6b5a52;font-size:13px;">Codice ordine ${orderCode(orderId)}</span></p>`;
+}
 
-  const supabase = createSupabaseServiceClient() as any;
-  if (!supabase) return { skipped: true };
-
-  const order = await fetchOrderForEmail(orderId);
-  if (!order || !order.customers?.email) return { skipped: true };
-
-  const notes = parseStoredOrderNotes(order.internal_notes);
-  if (notes.shippedEmailSentAt) return { skipped: true };
-
-  const trackingCode = order.tracking_code ?? undefined;
-  const html = renderShippedHtml(order, notes, trackingCode);
-  try {
-    await sendEmail({ apiKey, from, to: order.customers.email, subject: `Il tuo ordine è stato spedito — ${order.id}`, html });
-    const sentAt = new Date().toISOString();
-    await markEmailSent(supabase, orderId, notes, 'shippedEmailSentAt', sentAt);
-  } catch (err) {
-    console.error('Shipped email failed', err);
-  }
-  return { skipped: false };
+function deliveryBlock(notes: { deliveryMethod?: DeliveryMethod; address?: string; zip?: string; city?: string }, phone?: string | null) {
+  const contact = phone ? `<br/>Telefono: ${escapeHtml(phone)}` : '';
+  return notes.deliveryMethod === 'pickup'
+    ? `Ritiro in boutique: ${escapeHtml(boutique.address)}${contact}`
+    : `${escapeHtml(notes.address ?? '')}, ${escapeHtml(notes.zip ?? '')} ${escapeHtml(notes.city ?? '')}${contact}`;
 }
 
 export async function sendOrderRefundedEmail(orderId: string) {
@@ -387,13 +385,15 @@ function renderPreparingHtml(order: PaidOrderRow, notes: StoredOrderNotes) {
         <h2 style="font-family:Georgia,serif;font-size:22px;">Riepilogo</h2>
         <table style="width:100%;border-collapse:collapse;">${rows}</table>
         <p style="margin-top:16px;">Spedizione: ${notes.shipping ? formatPrice(notes.shipping) : 'Gratis'}<br/><strong>Totale: ${formatPrice(Number(order.total_amount))}</strong></p>
-        <p style="margin-top:24px;color:#6b5a52;font-size:14px;">Riceverai un'altra email quando il pacco sarà spedito con il codice di tracciamento.</p>
+        ${trackingLink(order.id)}
+        <p style="margin-top:24px;color:#6b5a52;font-size:14px;">${notes.deliveryMethod === 'pickup' ? 'Riceverai un\'altra email quando potrai passare a ritirarlo.' : 'Riceverai un\'altra email quando il pacco sarà spedito.'}</p>
       </div>
     </div>
   `;
 }
 
-function renderShippedHtml(order: PaidOrderRow, notes: StoredOrderNotes, trackingCode?: string) {
+function renderShippedHtml(order: StageOrder, notes: StoredOrderNotes) {
+  const trackingCode = order.tracking_code;
   const customerName = order.customers?.full_name || 'cliente';
   const trackingBlock = trackingCode
     ? `<p style="margin-top:16px;padding:14px;background:#fbf5ec;border:1px solid #eadcc8;"><strong>Codice di tracciamento:</strong><br/>${escapeHtml(trackingCode)}</p>`
@@ -407,7 +407,23 @@ function renderShippedHtml(order: PaidOrderRow, notes: StoredOrderNotes, trackin
         <p><strong>Numero ordine:</strong> ${escapeHtml(order.id)}</p>
         <p><strong>Indirizzo di consegna:</strong><br/>${escapeHtml(notes.address ?? '')}, ${escapeHtml(notes.zip ?? '')} ${escapeHtml(notes.city ?? '')}</p>
         ${trackingBlock}
+        ${trackingLink(order.id)}
         <p style="margin-top:24px;color:#6b5a52;font-size:14px;">Per assistenza sulla spedizione rispondi a questa email indicando il numero ordine.</p>
+      </div>
+    </div>
+  `;
+}
+
+function renderPickupReadyHtml(order: PaidOrderRow) {
+  return `
+    <div style="margin:0;background:#fbf5ec;padding:28px 16px;font-family:Arial,sans-serif;color:#231b17;line-height:1.6;">
+      <div style="max-width:620px;margin:0 auto;background:#fffaf2;border:1px solid #eadcc8;padding:28px;">
+        <p style="margin:0 0 12px;text-transform:uppercase;letter-spacing:2px;font-size:12px;color:#741d12;font-weight:700;">OUDE Maison D Oriente</p>
+        <h1 style="margin:0 0 18px;font-family:Georgia,serif;font-size:32px;line-height:1.1;">Pronto per il ritiro</h1>
+        <p>Ciao ${escapeHtml(order.customers?.full_name || 'cliente')}, il tuo ordine ti aspetta in boutique.</p>
+        <p><strong>Codice ordine:</strong> ${orderCode(order.id)}</p>
+        <p style="padding:14px;background:#fbf5ec;border:1px solid #eadcc8;"><strong>Dove:</strong> ${escapeHtml(boutique.address)}</p>
+        ${trackingLink(order.id)}
       </div>
     </div>
   `;

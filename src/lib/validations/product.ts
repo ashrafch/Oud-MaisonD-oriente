@@ -20,6 +20,7 @@ export const adminProductSchema = z.object({
   price: z.number().positive().max(100000),
   compareAtPrice: z.number().nonnegative().max(100000).optional(),
   stock: z.number().int().min(0).max(1000000),
+  status: z.enum(['draft', 'published', 'hidden', 'sold_out']).optional(),
   category: boundedText,
   categories: z.array(boundedText).max(30),
   image: z.string().max(2048).refine(value => value.startsWith('/brand/') || /^https:\/\//.test(value)),

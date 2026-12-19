@@ -1,32 +1,29 @@
 import { readJsonBody } from '@/lib/security/json-body';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { sendOrderPreparingEmail, sendOrderRefundedEmail, sendOrderShippedEmail } from '@/lib/email/order-email';
+import { sendOrderPickupReadyEmail, sendOrderPreparingEmail, sendOrderRefundedEmail, sendOrderShippedEmail } from '@/lib/email/order-email';
 import { stripe } from '@/lib/stripe/server';
 import { requireAdminApiSession } from '@/lib/admin/auth';
-import { restoreStockForRefundedOrder } from '@/lib/supabase/fulfillment';
-import { createSupabaseOrder, getSupabaseOrders, updateSupabaseOrder } from '@/lib/supabase/orders';
+import { decrementStockForPaidOrder, restoreStockForRefundedOrder } from '@/lib/supabase/fulfillment';
+import { createSupabaseOrder, getSupabaseOrder, getSupabaseOrders, updateSupabaseOrder } from '@/lib/supabase/orders';
 import { createSupabaseServiceClient } from '@/lib/supabase/server';
-import type { Order } from '@/lib/cart/store';
-
-const statuses: Order['status'][] = ['new', 'paid', 'preparing', 'shipped', 'delivered', 'cancelled', 'refunded'];
-const paymentStatuses = ['manual_pending', 'pending', 'paid', 'failed', 'refunded'] as const;
-const fulfillmentStatuses = ['new', 'ready_to_prepare', 'preparing', 'packed', 'completed', 'blocked'] as const;
-const shippingStatuses = ['not_ready', 'pickup_ready', 'waiting_courier', 'shipped', 'delivered', 'returned'] as const;
+import { getOrderStage, settableStages, stateForStage, type SettableStage } from '@/lib/orders/workflow';
+import type { DeliveryMethod } from '@/lib/cart/store';
 
 const updateOrderSchema = z.object({
   orderId: z.string().uuid(),
-  status: z.enum(statuses as [Order['status'], ...Order['status'][]]).optional(),
-  paymentStatus: z.enum(paymentStatuses).optional(),
-  fulfillmentStatus: z.enum(fulfillmentStatuses).optional(),
-  shippingStatus: z.enum(shippingStatuses).optional(),
+  stage: z.enum(settableStages).optional(),
+  markPaid: z.literal(true).optional(),
+  notifyCustomer: z.boolean().default(true),
   trackingCode: z.string().trim().max(120).optional(),
   internalNotes: z.string().trim().max(1200).optional()
 });
 
 const refundActionSchema = z.object({
   orderId: z.string().uuid(),
-  action: z.literal('refund')
+  action: z.literal('refund'),
+  /** Per contanti, bonifico o PayPal: i soldi li restituisce il negozio, qui si registra soltanto. */
+  manual: z.boolean().default(false)
 });
 
 const createOrderSchema = z.object({
@@ -35,6 +32,7 @@ const createOrderSchema = z.object({
     fullName: z.string().min(1),
     email: z.string().email(),
     phone: z.string().default(''),
+    deliveryMethod: z.enum(['shipping', 'pickup']).default('shipping'),
     address: z.string().default(''),
     zip: z.string().default(''),
     city: z.string().default(''),
@@ -67,24 +65,46 @@ export async function PATCH(request: Request) {
     if (!admin) return unauthorized();
     const payload = updateOrderSchema.safeParse(await readJsonBody(request));
     if (!payload.success) return NextResponse.json({ error: 'Dati ordine non validi' }, { status: 400 });
+    const { orderId, stage, markPaid, notifyCustomer, trackingCode, internalNotes } = payload.data;
 
-    await updateSupabaseOrder(payload.data);
+    const order = await getSupabaseOrder(orderId);
+    if (!order) return NextResponse.json({ error: 'Ordine non trovato' }, { status: 404 });
+    const current = getOrderStage(order);
 
-    const { orderId, status, trackingCode } = payload.data;
-    if (status === 'preparing') {
-      void sendOrderPreparingEmail(orderId).catch((err) => console.error('Preparing email failed', err));
+    if ((stage || markPaid) && (current === 'cancelled' || current === 'refunded')) {
+      return NextResponse.json({ error: 'Questo ordine è chiuso: per ripartire crea un nuovo ordine' }, { status: 409 });
     }
-    if (status === 'shipped') {
-      void sendOrderShippedEmail(orderId).catch((err) => console.error('Shipped email failed', err));
-    }
-    if (trackingCode && !status) {
-      // Tracking code saved: if order is already shipped, resend is blocked by idempotency flag
+    if (stage === 'cancelled' && order.paymentStatus === 'paid') {
+      return NextResponse.json({ error: 'L’ordine è già pagato: usa il rimborso, così i soldi tornano al cliente' }, { status: 409 });
     }
 
-    return NextResponse.json({ ok: true });
+    const paid = markPaid || order.paymentStatus === 'paid';
+    const target = stage ?? (markPaid && current === 'payment' ? 'to_prepare' : undefined);
+    // Prima le scorte: se non bastano, l'ordine deve restare da confermare.
+    if (current === 'payment' && target && target !== 'cancelled') await decrementStockForPaidOrder(orderId);
+
+    await updateSupabaseOrder({
+      orderId,
+      ...(target ? stateForStage(target, paid, order.deliveryMethod) : {}),
+      ...(markPaid ? { paymentStatus: 'paid' } : {}),
+      trackingCode,
+      internalNotes
+    });
+    if (target === 'cancelled') await restoreStockForRefundedOrder(orderId);
+
+    const email = target && notifyCustomer ? await notifyStage(orderId, target, order.deliveryMethod) : undefined;
+    return NextResponse.json({ ok: true, order: await getSupabaseOrder(orderId), email });
   } catch (error) {
     return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 });
   }
+}
+
+/** undefined quando la fase non prevede email, altrimenti se è partita davvero. */
+async function notifyStage(orderId: string, stage: SettableStage, delivery: DeliveryMethod): Promise<boolean | undefined> {
+  if (stage === 'preparing') return (await sendOrderPreparingEmail(orderId)).sent;
+  if (stage === 'shipped') return (await sendOrderShippedEmail(orderId)).sent;
+  if (stage === 'ready' && delivery === 'pickup') return (await sendOrderPickupReadyEmail(orderId)).sent;
+  return undefined;
 }
 
 export async function POST(request: Request) {
@@ -101,7 +121,6 @@ export async function POST(request: Request) {
       if (!parsed.success) return NextResponse.json({ error: 'Dati ordine non validi' }, { status: 400 });
       const { customer, items, paymentMethod, paymentStatus, internalNotes, sendEmail } = parsed.data;
       const paymentLabel = { manual: 'Manuale', cash: 'Contanti', bank_transfer: 'Bonifico' }[paymentMethod];
-      const noteText = internalNotes ? `Metodo: ${paymentLabel}. ${internalNotes}` : `Metodo: ${paymentLabel}`;
       const result = await createSupabaseOrder({
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
         customer,
@@ -115,7 +134,8 @@ export async function POST(request: Request) {
         fulfillmentStatus: paymentStatus === 'paid' ? 'ready_to_prepare' : 'new',
         skipEmails: !sendEmail
       });
-      await updateSupabaseOrder({ orderId: result.id, internalNotes: noteText });
+      if (paymentStatus === 'paid') await decrementStockForPaidOrder(result.id);
+      await updateSupabaseOrder({ orderId: result.id, paymentNote: `Metodo: ${paymentLabel}`, internalNotes });
       return NextResponse.json({ ok: true, orderId: result.id });
     }
 
@@ -138,18 +158,14 @@ export async function POST(request: Request) {
     if (order.payment_status !== 'paid') {
       return NextResponse.json({ error: 'Solo un ordine pagato puo essere rimborsato' }, { status: 409 });
     }
-    if (!stripe || !order.stripe_checkout_session_id) {
-      return NextResponse.json({ error: 'Rimborso online disponibile solo per pagamenti Stripe verificati' }, { status: 409 });
-    }
-
-    if (stripe && order.stripe_checkout_session_id) {
+    if (order.stripe_checkout_session_id) {
+      if (!stripe) return NextResponse.json({ error: 'Stripe non è configurato' }, { status: 503 });
       const session = await stripe.checkout.sessions.retrieve(order.stripe_checkout_session_id as string);
       const paymentIntentId = typeof session.payment_intent === 'string' ? session.payment_intent : null;
-      if (paymentIntentId) {
-        await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey: `refund:${orderId}` });
-      } else {
-        return NextResponse.json({ error: 'Pagamento Stripe non trovato' }, { status: 409 });
-      }
+      if (!paymentIntentId) return NextResponse.json({ error: 'Pagamento Stripe non trovato' }, { status: 409 });
+      await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey: `refund:${orderId}` });
+    } else if (!payload.data.manual) {
+      return NextResponse.json({ error: 'Questo ordine non è stato pagato con carta: restituisci i soldi e poi registra il rimborso' }, { status: 409 });
     }
 
     await updateSupabaseOrder({
@@ -157,7 +173,7 @@ export async function POST(request: Request) {
       status: 'refunded',
       paymentStatus: 'refunded',
       fulfillmentStatus: 'blocked',
-      internalNotes: 'Rimborso elaborato da pannello admin.'
+      paymentNote: payload.data.manual && !order.stripe_checkout_session_id ? 'Rimborso restituito dal negozio' : 'Rimborso inviato dal pannello'
     });
 
     await restoreStockForRefundedOrder(orderId);
@@ -174,5 +190,7 @@ function unauthorized() {
 }
 
 function getErrorMessage(error: unknown) {
-  return error instanceof Error ? error.message : 'Errore ordini Supabase';
+  const message = error && typeof error === 'object' && 'message' in error ? String(error.message) : '';
+  if (message.includes('Insufficient stock')) return 'Scorte insufficienti: aggiorna il magazzino prima di confermare';
+  return message || 'Errore ordini Supabase';
 }

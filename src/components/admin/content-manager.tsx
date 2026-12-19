@@ -35,7 +35,7 @@ export function ContentManager() {
 
   return (
     <section className="grid gap-8 lg:grid-cols-[260px_1fr]">
-      <aside className="h-fit rounded border border-ink/10 bg-white p-4">
+      <aside className="h-fit surface p-4">
         <p className="font-serif text-3xl">Pagine</p>
         <div className="mt-4 grid gap-2">
           {pages.map((page) => (
@@ -43,18 +43,18 @@ export function ContentManager() {
           ))}
         </div>
       </aside>
-      <div className="rounded border border-ink/10 bg-white p-5">
-        <h1 className="font-serif text-4xl sm:text-5xl">Contenuti</h1>
-        <p className="mt-3 text-ink/60">Bozze operative per testi legali, pagine informative e FAQ.</p>
+      <div className="surface p-5">
+        <h1 className="font-serif text-4xl sm:text-5xl">Pagine</h1>
+        <p className="mt-3 text-ink/60">Bozze per uso interno: modificarle qui non cambia ancora le pagine del negozio.</p>
         {selected ? (
           <div className="mt-6 grid gap-4">
             <label className="grid gap-2 text-sm font-semibold">Titolo
-              <input className="min-h-11 rounded border border-ink/12 px-3" value={selected.title} onChange={(event) => updateSelected({ title: event.target.value })} />
+              <input className="field font-normal" value={selected.title} onChange={(event) => updateSelected({ title: event.target.value })} />
             </label>
             <label className="grid gap-2 text-sm font-semibold">Testo
-              <textarea className="min-h-80 rounded border border-ink/12 px-3 py-2" value={selected.body} onChange={(event) => updateSelected({ body: event.target.value })} />
+              <textarea className="min-h-80 field font-normal" value={selected.body} onChange={(event) => updateSelected({ body: event.target.value })} />
             </label>
-            <button className="inline-flex min-h-11 w-fit items-center gap-2 rounded bg-oud px-4 text-sm font-semibold text-white" onClick={() => void save()}><Save size={17} /> Salva contenuto</button>
+            <button className="btn btn-primary" onClick={() => void save()}><Save size={17} /> Salva contenuto</button>
           </div>
         ) : null}
       </div>

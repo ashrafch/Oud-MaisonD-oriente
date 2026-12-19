@@ -2,142 +2,117 @@
 
 import { useMemo, useState } from 'react';
 import Image from 'next/image';
-import { Gift, Plus, Check, X } from 'lucide-react';
-import type { Product } from '@/types/catalog';
+import { Plus, Search, ShoppingBag, X } from 'lucide-react';
+import { SideSheet } from '@/components/ui/side-sheet';
 import { formatPrice, useCartStore } from '@/lib/cart/store';
+import { matchesSearch } from '@/lib/catalog/filters';
+import { ingredientSrc, scentNotes, uniqueIngredients } from '@/lib/scent/ingredients';
+import type { Product } from '@/types/catalog';
 
-const tabs = [
-  { key: 'all', label: 'Tutti', match: () => true },
-  { key: 'uomo', label: 'Uomo', match: (p: Product) => p.categories.includes('uomo') },
-  { key: 'donna', label: 'Donna', match: (p: Product) => p.categories.includes('donna') },
-  { key: 'oud', label: 'Oud & Legnosi', match: (p: Product) => p.categories.includes('oud') },
-  { key: 'gourmand', label: 'Gourmand', match: (p: Product) => p.categories.includes('gourmand') }
+const PLACES = ['Il primo', 'Il secondo', 'Il terzo'];
+const MINIMUM = 2;
+const families = [
+  { slug: '', label: 'Tutti' },
+  { slug: 'donna', label: 'Donna' },
+  { slug: 'uomo', label: 'Uomo' },
+  { slug: 'oud', label: 'Oud' },
+  { slug: 'gourmand', label: 'Dolci' }
 ];
+const ingredientsOf = (product: Product) => uniqueIngredients(scentNotes(product.notes));
 
 export function BundleBuilder({ products }: { products: Product[] }) {
   const addItem = useCartStore((state) => state.addItem);
-  const notify = useCartStore((state) => state.notify);
-  const [tab, setTab] = useState('all');
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<(Product | null)[]>(PLACES.map(() => null));
+  const [openPlace, setOpenPlace] = useState<number | null>(null);
+  const [family, setFamily] = useState('');
+  const [query, setQuery] = useState('');
 
-  const wearable = useMemo(
-    () => products.filter((p) => p.stock > 0 && !p.categories.includes('casa') && !p.categories.includes('set-regalo')),
-    [products]
-  );
-  const visible = useMemo(() => {
-    const activeTab = tabs.find((t) => t.key === tab) ?? tabs[0];
-    return wearable.filter(activeTab.match);
-  }, [wearable, tab]);
+  const picked = chosen.filter((product): product is Product => Boolean(product));
+  const total = picked.reduce((sum, product) => sum + product.price, 0);
+  const missing = MINIMUM - picked.length;
 
-  const selectedProducts = selectedIds
-    .map((id) => products.find((p) => p.id === id))
-    .filter((p): p is Product => Boolean(p));
-  const total = selectedProducts.reduce((sum, p) => sum + p.price, 0);
+  const choices = useMemo(() => {
+    const taken = new Set(chosen.map((product) => product?.id));
+    const known = new Set(chosen.flatMap((product) => (product ? ingredientsOf(product) : [])));
+    return products
+      .filter((product) => product.stock > 0 && !taken.has(product.id) && !product.categories.includes('casa') && !product.categories.includes('set-regalo')
+        && (!family || product.categories.includes(family)) && matchesSearch(product, query))
+      .map((product) => ({ product, shared: ingredientsOf(product).filter((id) => known.has(id)) }))
+      .sort((a, b) => b.shared.length - a.shared.length || Number(b.product.tags.includes('bestseller')) - Number(a.product.tags.includes('bestseller')));
+  }, [products, chosen, family, query]);
 
-  const toggle = (id: string) =>
-    setSelectedIds((current) => (current.includes(id) ? current.filter((x) => x !== id) : [...current, id]));
-
-  const addBundle = () => {
-    if (selectedProducts.length < 2) {
-      notify({ title: 'Scegli almeno due profumi', tone: 'warning' });
-      return;
-    }
-    selectedProducts.forEach((p) => addItem(p.id, p));
-    notify({ title: 'Profumi aggiunti al carrello', description: `${selectedProducts.length} profumi · ${formatPrice(total)}`, tone: 'success' });
-    setSelectedIds([]);
+  const place = (index: number, product: Product | null) => setChosen((current) => current.map((entry, position) => (position === index ? product : entry)));
+  const addAll = () => {
+    picked.forEach((product) => addItem(product.id, product));
+    setChosen(PLACES.map(() => null));
   };
 
   return (
-    <section className="container py-12 sm:py-14">
-      <div className="max-w-2xl">
-        <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-oud">
-          <Gift size={18} /> Scegli più profumi
-        </p>
-        <h2 className="mt-2 font-serif text-3xl sm:text-4xl">Componi la tua selezione</h2>
-        <p className="mt-2 text-sm leading-6 text-ink/60">
-          Per te o da regalare: scegli i profumi e aggiungili insieme al carrello.
-        </p>
-      </div>
-
-      <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_340px] lg:gap-8">
+    <section id="componi" className="compose scroll-mt-16" aria-labelledby="componi-titolo">
+      <div className="container grid gap-8 py-14 sm:py-20 lg:grid-cols-[.8fr_1.4fr] lg:items-center lg:gap-14">
         <div>
-          <div className="flex flex-wrap gap-2">
-            {tabs.map((t) => (
-              <button
-                key={t.key}
-                onClick={() => setTab(t.key)}
-                aria-pressed={tab === t.key}
-                className="chip"
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-5 grid max-h-[460px] gap-3 overflow-y-auto pr-1 sm:grid-cols-2 xl:grid-cols-3">
-            {visible.map((product) => {
-              const isSelected = selectedIds.includes(product.id);
-              return (
-                <button
-                  key={product.id}
-                  onClick={() => toggle(product.id)}
-                  className={`flex items-center gap-3 rounded-[18px] border p-2.5 text-left transition duration-300 hover:-translate-y-0.5 ${
-                    isSelected ? 'border-oud bg-oud/8 shadow-sm' : 'border-oud/15 bg-[#fffdf9] hover:border-saffron'
-                  }`}
-                >
-                  <span className="relative h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-[#230b08]">
-                    <Image src={product.image} alt={product.name} fill sizes="56px" className="object-cover" unoptimized={product.image.startsWith('data:')} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold">{product.name}</span>
-                    <span className="mt-0.5 block truncate text-xs text-ink/50">{product.brand}</span>
-                    <span className="mt-0.5 block text-sm font-semibold text-oud">{formatPrice(product.price)}</span>
-                  </span>
-                  <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full border transition ${isSelected ? 'border-oud bg-oud text-white' : 'border-ink/20 text-transparent'}`}>
-                    <Check size={14} />
-                  </span>
-                </button>
-              );
-            })}
+          <h2 id="componi-titolo" className="font-serif text-4xl leading-[1.05] sm:text-6xl">Componi la tua <em className="font-normal text-saffron">selezione</em></h2>
+          <p className="mt-5 max-w-md leading-7 text-cream/80">Due o tre profumi da alternare, o un regalo scelto da te. Tocca uno spazio: dal secondo in poi ti mostriamo prima quelli che hanno note in comune.</p>
+          <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4" aria-live="polite">
+            <button type="button" className="btn btn-gold" disabled={missing > 0} onClick={addAll}><ShoppingBag size={18} aria-hidden="true" /> Aggiungi al carrello</button>
+            <p className="text-sm text-cream/85">{missing > 0 ? (picked.length ? 'Scegline ancora uno' : 'Scegline almeno due') : <><span className="text-xl font-bold tabular-nums text-cream">{formatPrice(total)}</span> per {picked.length} profumi</>}</p>
           </div>
         </div>
 
-        <aside className="lg:sticky lg:top-28 lg:self-start">
-          <div className="surface p-6">
-            <p className="font-serif text-2xl">La tua selezione</p>
-            {selectedProducts.length ? (
-              <ul className="mt-4 grid max-h-48 gap-2 overflow-y-auto pr-1">
-                {selectedProducts.map((p) => (
-                  <li key={p.id} className="flex items-center gap-2 text-sm">
-                    <span className="min-w-0 flex-1 truncate">{p.name}</span>
-                    <span className="shrink-0 font-semibold">{formatPrice(p.price)}</span>
-                    <button aria-label="Rimuovi" onClick={() => toggle(p.id)} className="shrink-0 rounded-full p-1 text-ink/40 transition hover:bg-oud/10 hover:text-oud">
-                      <X size={14} />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-4 text-sm text-ink/55">Scegli almeno due profumi dal catalogo qui accanto.</p>
-            )}
-
-            <div className="mt-4 border-t border-ink/10 pt-4">
-              <div className="mt-1 flex items-end justify-between">
-                <span className="text-sm text-ink/55">Totale</span>
-                <span className="font-serif text-2xl">{formatPrice(total)}</span>
-              </div>
-            </div>
-
-            <button
-              onClick={addBundle}
-              disabled={selectedProducts.length < 2}
-              className="btn btn-primary mt-4 w-full"
-            >
-              <Plus size={18} /> Aggiungi al carrello
-            </button>
-          </div>
-        </aside>
+        <ol className="grid gap-3 sm:grid-cols-3 sm:gap-4">
+          {chosen.map((product, index) => (
+            <li key={index} className="compose-place" data-filled={product ? '' : undefined}>
+              {product ? (
+                <>
+                  <span className="compose-photo"><Image src={product.image} alt="" fill sizes="(min-width:640px) 260px, 110px" className="object-cover" /></span>
+                  <button type="button" className="compose-open focus-ring" aria-label={`Cambia ${product.name}`} onClick={() => setOpenPlace(index)} />
+                  <div className="compose-text">
+                    <span className="flex gap-1" aria-hidden="true">{ingredientsOf(product).slice(0, 4).map((id) => (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img key={id} src={ingredientSrc(id)} alt="" width={320} height={320} className="h-8 w-8 object-contain" />
+                    ))}</span>
+                    <p className="mt-1 font-serif text-xl leading-tight">{product.name}</p>
+                    <p className="mt-1 text-sm text-cream/80">{formatPrice(product.price)}</p>
+                  </div>
+                  <button type="button" className="icon-btn !absolute right-2 top-2 z-[3] bg-[#230b08]/70" aria-label={`Togli ${product.name}`} onClick={() => place(index, null)}><X size={18} /></button>
+                </>
+              ) : (
+                <button type="button" className="compose-empty focus-ring" onClick={() => setOpenPlace(index)}>
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-saffron/60 text-saffron"><Plus size={22} aria-hidden="true" /></span>
+                  <span><span className="block font-serif text-2xl">{PLACES[index]}</span><span className="text-sm text-cream/75">{index < MINIMUM ? 'Scegli un profumo' : 'Se vuoi'}</span></span>
+                </button>
+              )}
+            </li>
+          ))}
+        </ol>
       </div>
+
+      <SideSheet open={openPlace !== null} title={openPlace === null ? '' : `${PLACES[openPlace]} profumo`} onClose={() => { setOpenPlace(null); setQuery(''); }}>
+        <label className="relative block">
+          <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink/60" size={17} aria-hidden="true" />
+          <input type="search" aria-label="Cerca un profumo" placeholder="Nome, marchio o nota" className="field w-full !pl-11" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </label>
+        <div className="mt-3 flex flex-wrap gap-2">{families.map((entry) => <button key={entry.slug} type="button" className="chip !px-4" aria-pressed={family === entry.slug} onClick={() => setFamily(entry.slug)}>{entry.label}</button>)}</div>
+        <ul className="mt-4 divide-y divide-ink/10">
+          {choices.map(({ product, shared }) => (
+            <li key={product.id}>
+              <button type="button" className="group flex w-full items-center gap-4 py-3 text-left" onClick={() => { if (openPlace !== null) place(openPlace, product); setOpenPlace(null); setQuery(''); }}>
+                <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="64px" className="object-cover" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-serif text-xl leading-tight transition-colors group-hover:text-oud">{product.name}</span>
+                  <span className="mt-0.5 block text-sm text-ink/70">{product.brand}</span>
+                  {shared.length ? <span className="mt-1 flex items-center gap-1 text-sm text-oud">{shared.slice(0, 3).map((id) => (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key={id} src={ingredientSrc(id)} alt="" width={320} height={320} loading="lazy" className="h-6 w-6 object-contain" />
+                  ))} {shared.length === 1 ? 'una nota' : `${shared.length} note`} in comune</span> : null}
+                </span>
+                <span className="font-semibold tabular-nums">{formatPrice(product.price)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+        {choices.length ? null : <p className="py-10 text-center text-ink/75">Nessun profumo trovato. Prova un altro nome o togli il filtro.</p>}
+      </SideSheet>
     </section>
   );
 }

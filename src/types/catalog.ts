@@ -15,6 +15,7 @@ export type Product = {
   categories: string[];
   image: string;
   stock: number;
+  status?: 'draft' | 'published' | 'hidden' | 'sold_out';
   intensity: string;
   duration: string;
   gender: 'uomo' | 'donna' | 'unisex';

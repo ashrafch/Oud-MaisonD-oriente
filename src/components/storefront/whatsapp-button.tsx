@@ -1,10 +1,12 @@
 import { MessageCircle } from 'lucide-react';
+import { whatsappUrl } from '@/data/boutique';
 
 export function WhatsAppButton() {
-  const number = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ?? '393331234567';
+  const url = whatsappUrl('Ciao! Vorrei un consiglio su un profumo.');
+  if (!url) return null;
   return (
-    <a aria-label="Contatta su WhatsApp" className="bottom-5 right-5 z-40 btn btn-gold !fixed !h-14 !w-14 !p-0" href={`https://wa.me/${number}`}>
-      <MessageCircle size={24} />
+    <a aria-label="Scrivici su WhatsApp" title="Scrivici su WhatsApp" target="_blank" rel="noreferrer" className="btn btn-gold bottom-5 right-5 z-40 !fixed !h-14 !w-14 !p-0" href={url}>
+      <MessageCircle size={24} aria-hidden="true" />
     </a>
   );
 }

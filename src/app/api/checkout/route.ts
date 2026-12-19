@@ -2,6 +2,7 @@ import { readJsonBody } from '@/lib/security/json-body';
 import { guardPublicRequest } from '@/lib/security/request-guard';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
+import { checkoutCustomerSchema } from '@/lib/validations/checkout';
 import { createCheckoutSession } from '@/lib/stripe/checkout';
 import { checkStockAvailability } from '@/lib/supabase/fulfillment';
 import { createSupabaseOrder } from '@/lib/supabase/orders';
@@ -12,15 +13,7 @@ const checkoutSchema = z.object({
     productId: z.string().min(1).max(200),
     quantity: z.number().int().positive().max(100)
   })).min(1).max(50),
-  customer: z.object({
-    fullName: z.string().min(2).max(200),
-    email: z.string().email(),
-    phone: z.string().min(5).max(40),
-    address: z.string().min(3).max(300),
-    city: z.string().min(2).max(150),
-    zip: z.string().min(3).max(20),
-    notes: z.string().max(2000).optional()
-  }),
+  customer: checkoutCustomerSchema,
   couponCode: z.string().optional(),
   subtotal: z.number().nonnegative(),
   discount: z.number().nonnegative(),

@@ -1,96 +1,47 @@
 'use client';
 
 import { useEffect } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
-import { Minus, Plus, ShoppingBag, X } from 'lucide-react';
-import { calculateCart, formatPrice, mergeProducts, useCartStore } from '@/lib/cart/store';
-import { useActiveCoupons } from '@/lib/cart/use-active-coupons';
-import { useShippingConfig } from '@/lib/cart/use-shipping-config';
+import { usePathname } from 'next/navigation';
+import { SideSheet } from '@/components/ui/side-sheet';
+import { useCartStore } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
+import { CartLine, CouponField, FreeShippingBar, TotalsList, useCart } from './cart-summary';
 
 export function CartDrawer({ initialProducts = [] }: { initialProducts?: Product[] }) {
   const isOpen = useCartStore((state) => state.isCartDrawerOpen);
   const close = useCartStore((state) => state.closeCartDrawer);
-  const items = useCartStore((state) => state.items);
-  const couponCode = useCartStore((state) => state.couponCode);
-  const catalogProducts = useCartStore((state) => state.catalogProducts);
   const syncProducts = useCartStore((state) => state.syncProducts);
-  const setCouponCode = useCartStore((state) => state.setCouponCode);
-  const setQuantity = useCartStore((state) => state.setQuantity);
-  const coupons = useActiveCoupons();
-  const shippingConfig = useShippingConfig();
-  const products = mergeProducts(catalogProducts, initialProducts);
-  const totals = calculateCart(items, products, couponCode, coupons, shippingConfig);
+  const pathname = usePathname();
+  const { lines, totals, shipping } = useCart(initialProducts);
 
-  useEffect(() => {
-    if (initialProducts.length) syncProducts(initialProducts);
-  }, [initialProducts, syncProducts]);
+  useEffect(() => { if (initialProducts.length) syncProducts(initialProducts); }, [initialProducts, syncProducts]);
+  useEffect(() => { close(); }, [pathname, close]);
 
   return (
-    <div className={`fixed inset-0 z-50 ${isOpen ? '' : 'pointer-events-none'}`} aria-hidden={!isOpen}>
-      <button aria-label="Chiudi carrello" className={`absolute inset-0 bg-ink/35 transition ${isOpen ? 'opacity-100' : 'opacity-0'}`} onClick={close} />
-      <aside className={`absolute right-0 top-0 flex h-full w-full max-w-md flex-col bg-cream shadow-soft transition duration-300 ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-        <div className="flex items-center justify-between border-b border-ink/10 p-5">
-          <div className="flex items-center gap-2">
-            <ShoppingBag className="text-oud" size={21} />
-            <p className="font-serif text-3xl">Carrello</p>
-          </div>
-          <button aria-label="Chiudi" className="icon-btn" onClick={close}><X size={20} /></button>
+    <SideSheet
+      open={isOpen}
+      title="Il tuo carrello"
+      onClose={close}
+      footer={lines.length ? (
+        <div className="grid gap-3">
+          <FreeShippingBar totals={totals} threshold={shipping.freeThreshold} />
+          <CouponField />
+          <TotalsList totals={totals} />
+          <Link className="btn btn-primary" href="/checkout" onClick={close}>Vai al pagamento</Link>
+          <Link className="btn btn-ghost !min-h-11" href="/cart" onClick={close}>Vedi il carrello</Link>
         </div>
-        <div className="flex-1 overflow-y-auto p-5">
-          {items.length ? (
-            <div className="grid gap-4">
-              {items.map((item) => {
-                const product = products.find((entry) => entry.id === item.productId);
-                if (!product) return null;
-                return (
-                  <article key={item.productId} className="grid grid-cols-[72px_1fr] gap-3 surface p-3">
-                    <div className="relative h-20 overflow-hidden rounded-xl bg-[#230b08]">
-                      <Image src={product.image} alt={product.name} fill className="object-cover" unoptimized={product.image.startsWith('data:')} />
-                    </div>
-                    <div>
-                      <p className="font-semibold">{product.name}</p>
-                      <p className="mt-1 text-sm text-ink/55">{formatPrice(product.price)}</p>
-                      <div className="mt-3 flex w-fit items-center overflow-hidden rounded-full border border-ink/15">
-                        <button className="icon-btn" aria-label="Diminuisci" onClick={() => setQuantity(product.id, item.quantity - 1)}><Minus size={14} /></button>
-                        <span className="min-w-8 text-center text-sm">{item.quantity}</span>
-                        <button className="icon-btn" aria-label="Aumenta" onClick={() => setQuantity(product.id, item.quantity + 1)}><Plus size={14} /></button>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="surface p-8 text-center">
-              <p className="font-serif text-3xl">Carrello vuoto</p>
-              <p className="mt-2 text-sm text-ink/60">Aggiungi una fragranza per iniziare.</p>
-            </div>
-          )}
+      ) : undefined}
+    >
+      {lines.length ? (
+        <ul className="-mt-4 divide-y divide-ink/10">{lines.map(({ item, product }) => <CartLine key={product.id} item={item} product={product} onNavigate={close} />)}</ul>
+      ) : (
+        <div className="grid h-full content-center justify-items-center gap-3 text-center">
+          <p className="font-serif text-3xl">Ancora vuoto</p>
+          <p className="max-w-64 text-ink/75">Scegli un profumo e lo ritrovi qui.</p>
+          <Link href="/products" className="btn btn-primary mt-2" onClick={close}>Scopri i profumi</Link>
         </div>
-        <div className="border-t border-ink/10 bg-white p-5">
-          <div className="grid gap-2 text-sm">
-            <div className="flex justify-between"><span>Subtotale</span><span>{formatPrice(totals.subtotal)}</span></div>
-            <div className="flex justify-between"><span>Sconto</span><span>-{formatPrice(totals.discount)}</span></div>
-            <div className="flex justify-between"><span>Spedizione</span><span>{totals.shipping ? formatPrice(totals.shipping) : 'Gratis'}</span></div>
-            <div className="flex justify-between text-lg font-semibold"><span>Totale</span><span>{formatPrice(totals.total)}</span></div>
-          </div>
-          {items.length ? (
-            <div className="mt-4">
-              <div className="flex gap-2">
-                <input value={couponCode} onChange={(event) => setCouponCode(event.target.value)} aria-label="Codice sconto" placeholder="Codice sconto" className="field min-w-0 flex-1" />
-                <button className="btn btn-outline" onClick={() => setCouponCode(couponCode)}>Applica</button>
-              </div>
-
-            </div>
-          ) : null}
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Link className="btn btn-outline" href="/cart" onClick={close}>Carrello</Link>
-            <Link className="btn btn-primary" href="/checkout" onClick={close}>Procedi</Link>
-          </div>
-        </div>
-      </aside>
-    </div>
+      )}
+    </SideSheet>
   );
 }

@@ -48,7 +48,7 @@ export function CollectionManager() {
 
   const save = async () => {
     if (!draft.name || !draft.slug) {
-      notify({ title: 'Nome e slug obbligatori', tone: 'warning' });
+      notify({ title: 'Scrivi il nome', tone: 'warning' });
       return;
     }
     const response = await fetch('/api/admin/collections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
@@ -74,16 +74,16 @@ export function CollectionManager() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="font-serif text-4xl sm:text-5xl">Collezioni</h1>
-          <p className="mt-3 text-ink/60">Raggruppamenti editoriali e campagne, utili per landing e merchandising.</p>
+          <p className="mt-3 text-ink/60">Bozze per uso interno: per ora il negozio non le mostra.</p>
         </div>
-        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded bg-oud px-4 text-sm font-semibold text-white" onClick={openCreate}>
+        <button className="btn btn-primary" onClick={openCreate}>
           <Plus size={17} /> Nuova collezione
         </button>
       </div>
 
       <div className="mt-6 grid gap-4">
         {collections.map((collection) => (
-          <article key={collection.slug} className="flex flex-col gap-4 rounded border border-ink/10 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+          <article key={collection.slug} className="flex flex-col gap-4 surface p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-serif text-2xl">{collection.name}</p>
               <p className="text-sm text-ink/55">{collection.slug}</p>
@@ -101,15 +101,15 @@ export function CollectionManager() {
         isOpen={isModalOpen}
         onClose={closeModal}
         title={editing ? 'Modifica collezione' : 'Nuova collezione'}
-        description="Le collezioni servono a organizzare campagne, landing e merchandising del catalogo."
+        description="Bozza per uso interno: per ora il negozio non la mostra."
       >
         <div className="grid gap-4">
           <Field label="Nome" value={draft.name} onChange={(value) => setDraft((current) => ({ ...current, name: value, slug: current.slug || slugify(value) }))} />
-          <Field label="Slug" value={draft.slug} onChange={(value) => setDraft((current) => ({ ...current, slug: slugify(value) }))} />
+          <Field label="Indirizzo della pagina" value={draft.slug} onChange={(value) => setDraft((current) => ({ ...current, slug: slugify(value) }))} />
           <Field label="Descrizione" value={draft.description} onChange={(value) => setDraft((current) => ({ ...current, description: value }))} />
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-            <button className="min-h-11 rounded border border-ink/12 px-4 text-sm font-semibold" onClick={closeModal}>Annulla</button>
-            <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded bg-oud px-4 text-sm font-semibold text-white" onClick={() => void save()}><Save size={17} /> Salva collezione</button>
+            <button className="btn btn-outline" onClick={closeModal}>Annulla</button>
+            <button className="btn btn-primary" onClick={() => void save()}><Save size={17} /> Salva collezione</button>
           </div>
         </div>
       </AdminModal>
@@ -118,5 +118,5 @@ export function CollectionManager() {
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
-  return <label className="grid gap-2 text-sm font-semibold">{label}<input className="min-h-11 rounded border border-ink/12 px-3" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
+  return <label className="grid gap-2 text-sm font-semibold">{label}<input className="field font-normal" value={value} onChange={(event) => onChange(event.target.value)} /></label>;
 }

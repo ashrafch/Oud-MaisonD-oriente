@@ -26,6 +26,7 @@ export const metadata: Metadata = {
     description: 'Profumi arabi, online e nella nostra boutique a Bologna. Scopri il catalogo e chiedici un consiglio.',
     images: ['/brand/oude-logo.jpg']
   },
+  icons: '/brand/oude-logo.jpg',
   manifest: '/manifest.json'
 };
 

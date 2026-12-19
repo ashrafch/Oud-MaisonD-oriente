@@ -1,197 +1,206 @@
 'use client';
 
-import type { ReactNode } from 'react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChevronDown } from 'lucide-react';
-import { categories } from '@/data/catalog';
+import { ArrowRight, ChevronDown, Gift, Heart, MapPin, Menu, PackageSearch, Search, ShoppingBag, Sparkles } from 'lucide-react';
+import { SideSheet } from '@/components/ui/side-sheet';
+import { useCartStore } from '@/lib/cart/store';
 import { cn } from '@/lib/utils/cn';
-import { HeaderActions } from './header-actions';
+import type { Category } from '@/types/catalog';
 
-const activeCls =
-  'bg-[linear-gradient(135deg,rgba(255,250,242,0.92),rgba(234,220,200,0.58))] text-ink shadow-[0_12px_30px_rgba(35,27,23,0.12)] ring-1 ring-white/65';
+type Brand = { name: string; count: number };
 
-const catalogGroups = [
-  { title: 'Per famiglia', slugs: ['oud', 'gourmand'] },
-  { title: 'Casa e regali', slugs: ['set-regalo', 'casa'] }
+const audience = ['donna', 'uomo', 'unisex'];
+const home = ['casa', 'set-regalo'];
+
+// Le categorie create dal pannello non hanno un gruppo: finiscono in "Per carattere".
+const menuGroups = (categories: Category[]) => [
+  { title: 'Per chi', items: categories.filter(({ slug }) => audience.includes(slug)) },
+  { title: 'Per carattere', items: categories.filter(({ slug }) => !audience.includes(slug) && !home.includes(slug)) },
+  { title: 'Casa e regali', items: categories.filter(({ slug }) => home.includes(slug)) }
+].map(({ title, items }) => ({ title, links: items.map(({ name, slug }) => ({ label: name, href: `/categories/${slug}` })) }));
+
+const helpers = [
+  { icon: Sparkles, label: 'Trova il tuo profumo', detail: 'Quattro domande, tre proposte', href: '/#scopri-la-tua-scia' },
+  { icon: Gift, label: 'Componi la tua selezione', detail: 'Più profumi, per te o da regalare', href: '/#componi' }
 ];
-const findCat = (slug: string) => categories.find((category) => category.slug === slug);
 
-const stageActiveCls = 'text-saffron';
+const brandHref = (name: string) => `/products?marchio=${encodeURIComponent(name)}`;
 
-export function Header() {
-  const [isScrolled, setIsScrolled] = useState(false);
-  const [catalogOpen, setCatalogOpen] = useState(false);
-  const [leftStage, setLeftStage] = useState(false);
-  const catalogTrigger = useRef<HTMLButtonElement>(null);
+export function Header({ brands, categories }: { brands: Brand[]; categories: Category[] }) {
+  const groups = menuGroups(categories);
   const pathname = usePathname();
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [leftStage, setLeftStage] = useState(false);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const isHome = pathname === '/';
+  const onStage = isHome && !leftStage && !panelOpen;
 
   useEffect(() => {
-    const updateHeader = () => {
+    const update = () => {
       setIsScrolled(window.scrollY > 12);
       const stage = document.querySelector('.cine');
       setLeftStage(!stage || stage.getBoundingClientRect().bottom < 90);
     };
-    updateHeader();
-    window.addEventListener('scroll', updateHeader, { passive: true });
-    return () => window.removeEventListener('scroll', updateHeader);
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
   }, [pathname]);
 
   useEffect(() => {
-    setCatalogOpen(false);
-  }, [pathname]);
+    if (!panelOpen) return;
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') { setPanelOpen(false); trigger.current?.focus(); } };
+    const onPointer = (event: PointerEvent) => { if (!header.current?.contains(event.target as Node)) setPanelOpen(false); };
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('pointerdown', onPointer);
+    return () => { document.removeEventListener('keydown', onKey); document.removeEventListener('pointerdown', onPointer); };
+  }, [panelOpen]);
 
-  const isHome = pathname === '/';
-  const onStage = isHome && !leftStage;
-  const currentCls = onStage ? stageActiveCls : activeCls;
-  const catalogActive = pathname.startsWith('/products') || pathname.startsWith('/categories');
+  const close = () => { setPanelOpen(false); setMenuOpen(false); };
+  useEffect(close, [pathname]);
 
   return (
     <>
       <header
-        className={cn(
-          'fixed inset-x-0 top-0 z-50 border-b transition-all duration-300',
-          onStage
-            ? cn('border-transparent text-cream', isScrolled && 'bg-[#1d0806]/85 backdrop-blur-md')
-            : isScrolled
-            ? 'border-ink/10 bg-cream/95 shadow-[0_8px_30px_rgba(23,20,18,0.06)] backdrop-blur-md'
-            : 'border-ink/10 bg-cream'
-        )}
+        ref={header}
+        className={cn('fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300',
+          onStage ? cn('border-transparent text-cream', isScrolled && 'bg-[#1d0806]/85 backdrop-blur-md') : 'border-ink/10 bg-cream text-ink')}
+        onMouseLeave={() => setPanelOpen(false)}
+        onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPanelOpen(false); }}
       >
-        <div
-          className={cn(
-            'overflow-hidden border-b transition-all duration-300',
-            onStage ? 'border-cream/10 text-cream/75' : 'border-saffron/18 bg-[rgba(201,155,69,0.16)] text-ink/70',
-            isScrolled ? 'max-h-0 opacity-0' : 'max-h-10 opacity-100'
-          )}
-        >
-          <div className="container flex min-h-9 items-center justify-center text-center text-[12px] font-semibold uppercase tracking-widest">
-            Profumi arabi a Bologna · Acquista online o ritira in boutique
+        <p className={cn('overflow-hidden px-4 text-center text-xs font-medium leading-9 transition-all duration-300', onStage ? 'text-cream/80' : 'bg-oud text-cream', isScrolled ? 'max-h-0' : 'max-h-9')}>
+          Acquista online o ritira in boutique a Bologna
+        </p>
+
+        <div className={cn('container flex items-center justify-between gap-4 transition-all duration-300', isScrolled ? 'h-16' : 'h-16 lg:h-[76px]')}>
+          <div className="flex items-center gap-1 lg:gap-0">
+            <button type="button" aria-label="Apri il menu" className="icon-btn -ml-2 lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
+            <Link href="/" className="focus-ring flex items-center gap-3">
+              <Image src="/brand/oude-logo.jpg" alt="" width={80} height={80} className="h-10 w-10 shrink-0 rounded-lg object-cover lg:h-11 lg:w-11" priority />
+              <span className="leading-none"><span className="block font-serif text-2xl font-semibold">OUDE</span><span className="mt-1 hidden text-xs opacity-75 sm:block">Maison D&apos;Oriente</span></span>
+            </Link>
           </div>
-        </div>
 
-        <div className={cn('container flex items-center justify-between gap-3 transition-all duration-300 md:gap-6', isScrolled ? 'h-14 md:h-16' : 'h-16 md:h-[76px]')}>
-          <Link href="/" className="focus-ring group flex min-w-0 items-center gap-3">
-            <Image
-              src="/brand/oude-logo.jpg"
-              alt="OUDE"
-              width={80}
-              height={80}
-              className={cn('shrink-0 rounded object-cover transition-all duration-300 group-hover:scale-105', isScrolled ? 'h-9 w-9 md:h-10 md:w-10' : 'h-10 w-10 md:h-11 md:w-11')}
-              priority
-            />
-            <span className="grid min-w-0 leading-none">
-              <span className="truncate font-serif text-xl font-semibold md:text-2xl">OUDE</span>
-              <span className="mt-1 hidden text-[11px] font-semibold uppercase tracking-widest opacity-60 sm:block">
-                Maison D&apos;Oriente
-              </span>
-            </span>
-          </Link>
-
-          <nav className={cn('hidden items-center gap-5 text-sm font-semibold xl:flex', onStage ? 'text-cream/90' : 'text-ink/70')}>
-            <NavLink onStage={onStage} href="/" active={pathname === '/'}>Maison</NavLink>
-
-            <div className="relative" onMouseEnter={() => setCatalogOpen(true)} onMouseLeave={event => { if (!event.currentTarget.contains(document.activeElement)) setCatalogOpen(false); }} onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setCatalogOpen(false); }} onKeyDown={event => { if (event.key === 'Escape') { setCatalogOpen(false); catalogTrigger.current?.focus(); } }}>
-              <button
-                ref={catalogTrigger}
-                type="button"
-                onClick={() => setCatalogOpen(open => !open)}
-                aria-controls="boutique-catalog-menu"
-                aria-expanded={catalogOpen}
-                className={cn('focus-ring nav-underline relative flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 transition hover:text-saffron', catalogActive ? currentCls : '')}
-              >
-                Catalogo <ChevronDown size={14} className={cn('transition-transform duration-200', catalogOpen ? 'rotate-180' : '')} />
-              </button>
-              {catalogOpen ? (
-                <div id="boutique-catalog-menu" className="absolute left-1/2 top-full z-50 w-[560px] -translate-x-1/2 pt-3">
-                  <div className="grid grid-cols-[1fr_1fr_1.15fr] gap-5 rounded-2xl border border-ink/12 bg-cream p-6 text-ink shadow-[0_30px_70px_rgba(23,20,18,0.22)]">
-                    {catalogGroups.map((group) => (
-                      <div key={group.title}>
-                        <p className="mb-2 text-[11px] font-semibold uppercase tracking-widest text-oud/80">{group.title}</p>
-                        <ul className="grid gap-0.5">
-                          {group.slugs.map((slug) => {
-                            const category = findCat(slug);
-                            if (!category) return null;
-                            return (
-                              <li key={slug}>
-                                <Link href={`/categories/${slug}`} className="block rounded-lg px-2.5 py-2 text-[13px] font-medium normal-case tracking-normal text-ink/80 transition hover:bg-white hover:text-oud">
-                                  {category.name}
-                                </Link>
-                              </li>
-                            );
-                          })}
-                        </ul>
-                      </div>
-                    ))}
-                    <Link href="/products" className="flex flex-col justify-between rounded-xl bg-oud p-4 text-cream transition hover:bg-bark">
-                      <span className="text-[11px] font-semibold uppercase tracking-widest text-cream/70">Boutique OUDE</span>
-                      <span className="mt-6 font-serif text-2xl leading-tight normal-case tracking-normal">Tutto il catalogo</span>
-                      <span className="mt-1 text-[12px] normal-case tracking-normal text-cream/75">Esplora tutte le fragranze →</span>
-                    </Link>
-                  </div>
-                </div>
-              ) : null}
-            </div>
-
-            <NavLink onStage={onStage} href="/categories/uomo" active={pathname === '/categories/uomo'}>Uomo</NavLink>
-            <NavLink onStage={onStage} href="/categories/donna" active={pathname === '/categories/donna'}>Donna</NavLink>
-            <NavLink onStage={onStage} href="/categories/unisex" active={pathname === '/categories/unisex'}>Unisex</NavLink>
-            <NavLink onStage={onStage} href="/about" active={pathname === '/about'}>Boutique</NavLink>
+          <nav aria-label="Principale" className="hidden items-center gap-1 text-[15px] font-semibold lg:flex">
+            <button
+              ref={trigger}
+              type="button"
+              aria-expanded={panelOpen}
+              aria-controls="menu-profumi"
+              className={cn('focus-ring flex min-h-11 items-center gap-1.5 px-4 transition-colors hover:text-saffron', (pathname.startsWith('/products') || pathname.startsWith('/categories')) && (onStage ? 'text-saffron' : 'text-oud'))}
+              // Il passaggio del mouse ha già aperto il pannello: con il mouse il clic non deve richiuderlo.
+              onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPanelOpen(true); }}
+              onClick={(event) => setPanelOpen((open) => (event.detail ? true : !open))}
+            >
+              Profumi <ChevronDown size={16} className={cn('transition-transform duration-200', panelOpen && 'rotate-180')} aria-hidden="true" />
+            </button>
+            {['donna', 'uomo', 'casa'].flatMap((slug) => categories.filter((category) => category.slug === slug)).map(({ name, slug }) => (
+              <NavLink key={slug} href={`/categories/${slug}`} onStage={onStage} pathname={pathname}>{name.split(' & ')[0]}</NavLink>
+            ))}
+            <NavLink href="/about" onStage={onStage} pathname={pathname}>La boutique</NavLink>
           </nav>
 
-          <HeaderActions onStage={onStage} />
+          <HeaderActions />
         </div>
 
-        <nav aria-label="Navigazione mobile" className={cn('border-t transition-all duration-300 xl:hidden', onStage ? 'border-cream/10 text-cream/85' : 'border-ink/8 bg-cream/60 text-ink/70')}>
-          <div className="container flex gap-4 overflow-x-auto py-3 text-sm font-semibold [scrollbar-width:none]">
-            <MobileNavLink onStage={onStage} href="/" active={pathname === '/'}>Maison</MobileNavLink>
-            <MobileNavLink onStage={onStage} href="/products" active={pathname === '/products' || pathname.startsWith('/products/')}>Catalogo</MobileNavLink>
-            {categories.map((category) => (
-              <MobileNavLink onStage={onStage} key={category.slug} href={`/categories/${category.slug}`} active={pathname === `/categories/${category.slug}`}>
-                {category.name}
-              </MobileNavLink>
-            ))}
-            <MobileNavLink onStage={onStage} href="/about" active={pathname === '/about'}>Boutique</MobileNavLink>
+        <div id="menu-profumi" className="mega-panel hidden lg:block" data-open={panelOpen || undefined} inert={!panelOpen}>
+          <div className="container grid grid-cols-[1fr_1fr_1.5fr_1.4fr] gap-10 py-9">
+            <div className="grid content-start gap-7">
+              <LinkGroup title={groups[0].title} links={groups[0].links} onNavigate={close} />
+              <Link href="/products" onClick={close} className="boutique-text-link justify-self-start">Tutti i profumi <ArrowRight size={16} aria-hidden="true" /></Link>
+            </div>
+            <div className="grid content-start gap-7">
+              {groups.slice(1).map((group) => <LinkGroup key={group.title} {...group} onNavigate={close} />)}
+            </div>
+            <div>
+              <p className="text-sm text-ink/70">Marchi</p>
+              <ul className="mt-2 grid grid-cols-2 gap-x-6">
+                {brands.slice(0, 10).map((brand) => (
+                  <li key={brand.name}><Link href={brandHref(brand.name)} onClick={close} className="focus-ring flex min-h-10 items-center justify-between gap-2 font-semibold transition-colors hover:text-oud">{brand.name} <span className="text-sm font-normal text-ink/60">{brand.count}</span></Link></li>
+                ))}
+              </ul>
+            </div>
+            <div className="grid content-start gap-3">
+              {helpers.map(({ icon: Icon, label, detail, href }) => (
+                <Link key={href} href={href} onClick={close} className="helper-link focus-ring">
+                  <Icon size={22} className="shrink-0 text-saffron" aria-hidden="true" />
+                  <span><span className="block font-serif text-xl leading-tight">{label}</span><span className="mt-0.5 block text-sm text-cream/75">{detail}</span></span>
+                </Link>
+              ))}
+            </div>
           </div>
-        </nav>
+        </div>
       </header>
-      {isHome ? null : <div aria-hidden="true" className="h-[145px] md:h-[157px] xl:h-[112px]" />}
+      {isHome ? null : <div aria-hidden="true" className="h-[101px] lg:h-[113px]" />}
+
+      <SideSheet open={menuOpen} title="Menu" side="left" onClose={() => setMenuOpen(false)}>
+        <nav aria-label="Menu" className="grid gap-7">
+          <Link href="/products" onClick={close} className="btn btn-primary">Tutti i profumi <ArrowRight size={17} aria-hidden="true" /></Link>
+          {groups.map((group) => <LinkGroup key={group.title} {...group} onNavigate={close} />)}
+          <div>
+            <p className="text-sm text-ink/70">Marchi</p>
+            <div className="mt-2 flex flex-wrap gap-2">{brands.slice(0, 8).map((brand) => <Link key={brand.name} href={brandHref(brand.name)} onClick={close} className="chip">{brand.name}</Link>)}</div>
+          </div>
+          <div className="grid gap-3">
+            {helpers.map(({ icon: Icon, label, detail, href }) => (
+              <Link key={href} href={href} onClick={close} className="helper-link focus-ring">
+                <Icon size={22} className="shrink-0 text-saffron" aria-hidden="true" />
+                <span><span className="block font-serif text-xl leading-tight">{label}</span><span className="mt-0.5 block text-sm text-cream/75">{detail}</span></span>
+              </Link>
+            ))}
+          </div>
+          <ul className="border-t border-ink/10 pt-3 font-semibold">
+            <li><Link href="/track" onClick={close} className="flex min-h-12 items-center gap-3"><PackageSearch size={19} aria-hidden="true" /> Segui il tuo ordine</Link></li>
+            <li><Link href="/wishlist" onClick={close} className="flex min-h-12 items-center gap-3"><Heart size={19} aria-hidden="true" /> Preferiti</Link></li>
+            <li><Link href="/about" onClick={close} className="flex min-h-12 items-center gap-3"><MapPin size={19} aria-hidden="true" /> La boutique</Link></li>
+          </ul>
+        </nav>
+      </SideSheet>
     </>
   );
 }
 
-function NavLink({ href, children, active = false, onStage = false }: { href: string; children: ReactNode; active?: boolean; onStage?: boolean }) {
+function LinkGroup({ title, links, onNavigate }: { title: string; links: { label: string; href: string }[]; onNavigate: () => void }) {
+  if (!links.length) return null;
   return (
-    <Link
-      className={cn(
-        'nav-underline relative whitespace-nowrap rounded-full px-2.5 py-1 transition hover:text-saffron',
-        active && onStage ? stageActiveCls : active
-          ? `${activeCls} before:absolute before:inset-x-2 before:bottom-0 before:h-px before:bg-[linear-gradient(90deg,transparent,rgba(201,155,69,0.95),transparent)] before:content-[""]`
-          : ''
-      )}
-      href={href}
-      aria-current={active ? 'page' : undefined}
-    >
-      {children}
-    </Link>
+    <div>
+      <p className="text-sm text-ink/70">{title}</p>
+      <ul className="mt-1">
+        {links.map((link) => <li key={link.href}><Link href={link.href} onClick={onNavigate} className="focus-ring flex min-h-11 items-center font-serif text-2xl transition-colors hover:text-oud">{link.label}</Link></li>)}
+      </ul>
+    </div>
   );
 }
 
-function MobileNavLink({ href, children, active = false, onStage = false }: { href: string; children: ReactNode; active?: boolean; onStage?: boolean }) {
+function NavLink({ href, pathname, onStage, children }: { href: string; pathname: string; onStage: boolean; children: ReactNode }) {
+  const active = pathname === href;
+  return <Link href={href} aria-current={active ? 'page' : undefined} className={cn('focus-ring flex min-h-11 items-center px-4 transition-colors hover:text-saffron', active && (onStage ? 'text-saffron' : 'text-oud'))}>{children}</Link>;
+}
+
+function HeaderActions() {
+  const itemCount = useCartStore((state) => state.items.reduce((sum, item) => sum + item.quantity, 0));
+  const wishlistCount = useCartStore((state) => state.wishlist.length);
+  const openCartDrawer = useCartStore((state) => state.openCartDrawer);
+  // Il carrello salvato esiste solo nel browser: mostrarlo subito darebbe un HTML diverso dal server.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const badge = 'absolute -right-0.5 top-0 min-w-5 rounded-full px-1 text-center text-xs font-bold leading-5';
+
   return (
-    <Link
-      className={cn(
-        'nav-underline relative shrink-0 whitespace-nowrap rounded-full px-2.5 py-1 transition hover:text-saffron',
-        active && onStage ? stageActiveCls : active
-          ? `${activeCls} before:absolute before:inset-x-2 before:bottom-0 before:h-px before:bg-[linear-gradient(90deg,transparent,rgba(201,155,69,0.95),transparent)] before:content-[""]`
-          : ''
-      )}
-      href={href}
-      aria-current={active ? 'page' : undefined}
-    >
-      {children}
-    </Link>
+    <div className="flex shrink-0 items-center sm:gap-1">
+      <Link aria-label="Cerca un profumo" title="Cerca" className="icon-btn" href="/search"><Search size={20} /></Link>
+      <Link aria-label="Segui il tuo ordine" title="Segui il tuo ordine" className="icon-btn !hidden lg:!grid" href="/track"><PackageSearch size={20} /></Link>
+      <Link aria-label="Preferiti" title="Preferiti" className="icon-btn relative !hidden sm:!grid" href="/wishlist">
+        <Heart size={20} />{mounted && wishlistCount ? <span className={`${badge} bg-saffron text-ink`}>{wishlistCount}</span> : null}
+      </Link>
+      <button type="button" aria-label={mounted && itemCount ? `Carrello, ${itemCount} prodotti` : 'Carrello'} title="Carrello" className="icon-btn relative" onClick={openCartDrawer}>
+        <ShoppingBag size={20} />{mounted && itemCount ? <span className={`${badge} bg-saffron text-ink`}>{itemCount}</span> : null}
+      </button>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, SprayCan } from 'lucide-react';
 import { BottleTurntable } from '@/components/storefront/bottle-turntable';
 import { NotePyramid, type NoteFocus } from '@/components/storefront/note-pyramid';
 import { ScentBurst } from '@/components/storefront/scent-burst';
@@ -11,7 +11,8 @@ import { formatPrice } from '@/lib/cart/store';
 import { createAtmosphere, hexToRgb } from '@/lib/scent/atmosphere';
 import type { BottleRenderer } from '@/lib/scent/bottle-renderer';
 import { BurstMotion } from '@/lib/scent/burst-motion';
-import type { HeroScent } from '@/lib/scent/hero';
+import { bottleNozzle, type HeroScent } from '@/lib/scent/hero';
+import { SprayMist } from '@/lib/scent/spray-mist';
 
 const mod = (value: number, count: number) => ((value % count) + count) % count;
 const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value));
@@ -45,13 +46,14 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
   const ring = useRef<HTMLDivElement>(null);
   const word = useRef<HTMLParagraphElement>(null);
   const smoke = useRef<HTMLCanvasElement>(null);
+  const mist = useRef<HTMLCanvasElement>(null);
   const slots = useRef<(HTMLDivElement | null)[]>([]);
   const renderers = useRef(new Map<string, BottleRenderer>());
   const burst = useRef<BurstMotion | null>(null);
   const kick = useRef<() => void>(() => undefined);
   const shown = useRef(0);
   // Stato della scena fuori da React, altrimenti ogni fotogramma ridisegnerebbe il componente.
-  const scene = useRef({ position: 0, velocity: 0, target: 0, spray: 99, pointer: null as [number, number] | null });
+  const scene = useRef({ position: 0, velocity: 0, target: 0, spray: 99, press: 99, loaded: false, pointer: null as [number, number] | null });
   const drag = useRef<{ x: number; from: number; lastX: number; lastAt: number; speed: number } | null>(null);
   const swiped = useRef(false);
 
@@ -72,6 +74,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const saveData = Boolean((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData);
     const atmosphere = smoke.current ? createAtmosphere(smoke.current) : null;
+    const jet = !still && mist.current ? new SprayMist(mist.current) : null;
     if (atmosphere && smoke.current) smoke.current.dataset.live = 'true';
     const moods = scents.map(scent => hexToRgb(scent.mood));
     const mood: [number, number, number] = [...moods[0]];
@@ -99,11 +102,12 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
       const nearest = mod(Math.round(state.position), count);
       if (nearest !== shown.current) {
         shown.current = nearest;
-        state.spray = 0;
+        state.loaded = true;
         setActive(nearest);
         setFocus(null);
       }
       state.spray += delta;
+      state.press += delta;
 
       const pointer = state.pointer ?? [0, 0];
       look[0] += (pointer[0] - look[0]) * approach(delta, 3.2);
@@ -115,7 +119,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
       if (!litAt && (renderers.current.get(scents[0].slug)?.visible || now - opened > 1400)) litAt = now;
       const intro = still ? 9 : litAt ? (now - litAt) / 1000 : 0;
       const lit = ease((intro - 0.1) / 1.7);
-      if (!sprayed && intro > 1.05) { sprayed = true; if (!still) state.spray = 0; }
+      if (!sprayed && intro > 1.05) { sprayed = true; state.loaded = true; }
 
       scents.forEach((entry, index) => {
         const slot = slots.current[index];
@@ -141,8 +145,15 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
       if (settled > 0.18 && !still && !saveData) renderers.current.get(scents[nearest].slug)?.play();
 
       const slide = state.position - Math.round(state.position);
+      // Si spruzza quando il flacone è quasi fermo al centro: il getto deve uscire da lì, non da metà corsa.
+      if (state.loaded && sprayed && Math.abs(slide) < 0.12 && Math.abs(state.target - state.position) < 0.12) {
+        state.loaded = false;
+        state.spray = 0;
+        state.press = 0;
+        jet?.fire(moods[nearest]);
+      }
       if (!still) {
-        burst.current?.step({ delta, time, spread: sprayed ? clamp(1.12 - Math.abs(slide) * 3.2) : 0, push, pointer: look });
+        burst.current?.step({ delta, time, spread: sprayed ? clamp(1.12 - Math.abs(slide) * 3.2) + (state.spray < 0.3 ? 0.18 : 0) : 0, push, pointer: look });
         // Scorrendo la scena arretra e si spegne: non deve mai ingombrare i contenuti che seguono.
         const zoom = 1.1 - ease(intro / 2.8) * 0.1 - push * 0.12;
         ringElement.style.transform = `translate3d(0,${(push * 14).toFixed(2)}%,0) scale(${zoom.toFixed(4)})`;
@@ -152,6 +163,18 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
           word.current.style.opacity = (clamp(1 - Math.abs(slide) * 2.4) * lit * (1 - push)).toFixed(3);
         }
         stageElement.style.setProperty('--push', push.toFixed(3));
+
+        const bottle = slots.current[nearest];
+        // Il flacone cede appena sotto il dito, come quando si preme davvero il vaporizzatore.
+        if (bottle) bottle.style.translate = state.press < 0.5 ? `0 ${(Math.sin(Math.min(1, state.press / 0.42) * Math.PI) * 9).toFixed(1)}px` : '';
+        let nozzle = null;
+        if (jet?.jetting && bottle) {
+          const box = bottle.getBoundingClientRect();
+          const origin = stageElement.getBoundingClientRect();
+          const [nx, ny] = bottleNozzle(scents[nearest].slug) ?? [0.72, 0.1];
+          nozzle = { x: box.left - origin.left + box.width * nx, y: box.top - origin.top + box.height * ny, angle: -0.3, scale: box.height };
+        }
+        jet?.step(delta, time, nozzle);
       }
 
       const tint = moods[nearest];
@@ -172,6 +195,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
       wide = width;
       scrollSpan = height * 0.9;
       atmosphere?.resize(width, height);
+      jet?.resize(width, height);
       const field = ringElement.querySelector<HTMLElement>('.scent-burst');
       if (field) burst.current?.resize(field.clientWidth, field.clientHeight);
       wake();
@@ -204,6 +228,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     );
   }
 
+  const spray = () => { scene.current.loaded = true; };
   const step = (by: number) => { scene.current.target = Math.round(scene.current.target) + by; kick.current(); };
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -253,6 +278,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
     <div className="cine">
       <div ref={stage} className="cine-stage" onPointerMove={onLook} onPointerLeave={() => { scene.current.pointer = null; }}>
         <canvas ref={smoke} aria-hidden="true" className="cine-smoke" />
+        <canvas ref={mist} aria-hidden="true" className="cine-mist" />
         <div className="container cine-top">{children}</div>
 
         <div className="cine-carousel" role="group" aria-roledescription="carosello" aria-label="Profumi in primo piano" onKeyDown={onKeyDown}>
@@ -301,13 +327,14 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
                 </Link>
               </div>
             </div>
-            {count > 1 ? (
-              <div className="cine-controls">
-                <button type="button" aria-label="Profumo precedente" onClick={() => step(-1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button>
-                <span className="min-w-12 text-center text-xs tabular-nums text-cream/75">{active + 1} / {count}</span>
-                <button type="button" aria-label="Profumo successivo" onClick={() => step(1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button>
-              </div>
-            ) : null}
+            <div className="cine-controls">
+              {count > 1 ? <>
+                  <button type="button" aria-label="Profumo precedente" onClick={() => step(-1)} className="hero-arrow focus-ring"><ChevronLeft size={20} aria-hidden="true" /></button>
+                  <span className="min-w-12 text-center text-xs tabular-nums text-cream/75">{active + 1} / {count}</span>
+                  <button type="button" aria-label="Profumo successivo" onClick={() => step(1)} className="hero-arrow focus-ring"><ChevronRight size={20} aria-hidden="true" /></button>
+              </> : null}
+              <button type="button" onClick={spray} className="spray-btn focus-ring"><SprayCan size={18} aria-hidden="true" /> Spruzza</button>
+            </div>
             <NotePyramid key={`notes-${scent.slug}`} notes={scent.notes} onFocus={setFocus} tone="dark" className="cine-notes" />
           </div>
         </div>

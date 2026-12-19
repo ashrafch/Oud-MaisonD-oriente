@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { ProductCard } from '@/components/product/product-card';
+import { ProductCatalogClient } from '@/components/storefront/product-catalog-client';
 import { getSupabaseCategories, getSupabaseProducts } from '@/lib/supabase/catalog';
 
 export const revalidate = 60;
@@ -12,6 +12,12 @@ export async function generateStaticParams() {
 
 type CategoryPageProps = { params: Promise<{ slug: string }> };
 
+export async function generateMetadata({ params }: CategoryPageProps) {
+  const { slug } = await params;
+  const category = (await getSupabaseCategories()).find((item) => item.slug === slug);
+  return category ? { title: category.name, description: category.description, alternates: { canonical: `/categories/${slug}` } } : {};
+}
+
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
   const [categories, products] = await Promise.all([
@@ -22,19 +28,13 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   if (!category) notFound();
   const items = products.filter((product) => product.categories.includes(category.slug));
   return (
-    <section className="container py-12">
-      <p className="text-sm font-semibold uppercase tracking-widest text-oud">Categoria</p>
-      <h1 className="mt-2 font-serif text-5xl">{category.name}</h1>
-      <p className="mt-4 max-w-2xl text-ink/65">{category.description}</p>
-      {items.length ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {items.map((product) => <ProductCard key={product.id} product={product} />)}
-        </div>
-      ) : (
-        <div className="mt-8 surface p-6">
-          <p className="text-sm text-ink/65">Al momento non ci sono prodotti in questa categoria.</p>
+    <section className="container py-10 sm:py-14">
+      {items.length ? <ProductCatalogClient key={slug} title={category.name} description={category.description} initialProducts={items} /> : (
+        <>
+          <h1 className="font-serif text-4xl sm:text-6xl">{category.name}</h1>
+          <p className="mt-4 text-ink/75">Al momento non ci sono prodotti in questa categoria.</p>
           <Link href="/products" className="boutique-text-link mt-3">Scopri tutti i profumi</Link>
-        </div>
+        </>
       )}
     </section>
   );

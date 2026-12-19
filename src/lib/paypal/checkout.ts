@@ -1,4 +1,5 @@
 import type { CartItem, CustomerDraft } from '@/lib/cart/store';
+import { decrementStockForPaidOrder } from '@/lib/supabase/fulfillment';
 import { createSupabaseOrder, updateSupabaseOrder } from '@/lib/supabase/orders';
 import { getSupabaseProducts } from '@/lib/supabase/catalog';
 import { paypalAmount, paypalRequest } from './server';
@@ -40,6 +41,7 @@ export async function createPayPalCheckoutOrder(input: PayPalCreateInput) {
     skipEmails: true
   });
 
+  const pickup = input.customer.deliveryMethod === 'pickup';
   const products = await getSupabaseProducts({ includeHidden: true });
   const purchaseItems = input.items.map((item) => {
     const product = products.find((entry) => entry.id === item.productId || entry.slug === item.productId);
@@ -62,7 +64,7 @@ export async function createPayPalCheckoutOrder(input: PayPalCreateInput) {
           reference_id: internalOrder.id,
           custom_id: internalOrder.id,
           invoice_id: internalOrder.id,
-          shipping: {
+          ...(pickup ? {} : { shipping: {
             name: {
               full_name: input.customer.fullName
             },
@@ -72,7 +74,7 @@ export async function createPayPalCheckoutOrder(input: PayPalCreateInput) {
               postal_code: input.customer.zip,
               country_code: 'IT'
             }
-          },
+          } }),
           amount: {
             currency_code: 'EUR',
             value: paypalAmount(internalOrder.total),
@@ -87,7 +89,7 @@ export async function createPayPalCheckoutOrder(input: PayPalCreateInput) {
       ],
       application_context: {
         brand_name: 'OUDE Maison D Oriente',
-        shipping_preference: 'SET_PROVIDED_ADDRESS',
+        shipping_preference: pickup ? 'NO_SHIPPING' : 'SET_PROVIDED_ADDRESS',
         user_action: 'PAY_NOW'
       }
     }
@@ -96,7 +98,7 @@ export async function createPayPalCheckoutOrder(input: PayPalCreateInput) {
   await updateSupabaseOrder({
     orderId: internalOrder.id,
     paymentStatus: 'pending',
-    internalNotes: `Pagamento PayPal in attesa. PayPal order: ${paypalOrder.id}`
+    paymentNote: `Pagamento PayPal in attesa. PayPal order: ${paypalOrder.id}`
   });
 
   return { paypalOrderId: paypalOrder.id, orderId: internalOrder.id };
@@ -126,8 +128,10 @@ export async function capturePayPalCheckoutOrder(paypalOrderId: string, orderId?
       paymentStatus: isCompleted ? 'paid' : 'pending',
       fulfillmentStatus: isCompleted ? 'ready_to_prepare' : 'new',
       shippingStatus: 'not_ready',
-      internalNotes: `PayPal capture ${capture.id}: ${capture.status}`
+      paymentNote: `PayPal capture ${capture.id}: ${capture.status}`
     });
+    // Il denaro è già incassato: un problema di scorte si segnala, non si restituisce come errore al cliente.
+    if (isCompleted) await decrementStockForPaidOrder(orderId).catch((error) => console.error('PayPal stock update failed', orderId, error));
   }
 
   return { status: capture.status, orderId };

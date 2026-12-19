@@ -9,7 +9,7 @@ type SupabaseProductRow = {
   slug: string;
   name: string;
   brand: string | null;
-  status: string;
+  status: Product['status'];
   price: number | string;
   compare_at_price: number | string | null;
   stock: number;
@@ -56,6 +56,7 @@ function mapProduct(row: SupabaseProductRow): Product {
     categories,
     image,
     stock: row.stock,
+    status: row.status,
     intensity: row.intensity ?? 'Medio',
     duration: row.longevity ?? '6-8 ore',
     gender: row.gender ?? 'unisex',

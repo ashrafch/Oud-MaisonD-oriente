@@ -1,6 +1,23 @@
 # Project checklist e quadro produzione
 
-Ultimo aggiornamento: 20/11/2026
+Ultimo aggiornamento: 19/12/2026
+
+## Negozio e pannello più semplici (19/12/2026, branch `feat/shop-experience`)
+
+- [x] Spruzzo di profumo in hero e schede prodotto: parte all'apertura, al cambio di profumo e con il pulsante "Spruzza" (`src/lib/scent/spray-mist.ts`). Con "riduci movimento" attivo non compare.
+- [x] Menu per destinatario, carattere e marchio, collegato alle categorie del pannello; su telefono si apre di lato.
+- [x] "Componi la tua selezione": tre spazi da riempire, con i profumi che hanno note in comune proposti per primi.
+- [x] Catalogo con filtri per prezzo, intensità e marchio, condivisibili dall'indirizzo della pagina.
+- [x] Checkout con spedizione o ritiro in boutique, errori accanto ai campi e metodi di pagamento non configurati nascosti.
+- [x] Pagina cliente `/track`: stato dell'ordine con codice ed email.
+- [x] Ordini admin: percorso visibile, un solo pulsante per il passo successivo, conferma prima di ogni email al cliente. Gli stati sono definiti in `src/lib/orders/workflow.ts`.
+- [x] Pannello riordinato (Oggi, Clienti, Prodotti, Magazzino, Categorie, Codici sconto, Spedizione) e usabile da telefono.
+- [x] Modifiche a prezzi, scorte, visibilità e categorie visibili nel negozio entro un minuto (`revalidate = 60`).
+- [x] Sitemap e robots generati dal dominio configurato: i vecchi file puntavano a localhost.
+- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [ ] Provare in Preview un pagamento Stripe di test e le email Resend: in locale sono stati esclusi.
+- [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER` e `NEXT_PUBLIC_CONTACT_EMAIL`: finché mancano, WhatsApp ed email non compaiono.
+- [ ] Decidere se collegare al negozio Collezioni e Pagine: oggi sono bozze interne.
 
 ## Esperienza cinematografica (18/12/2026, branch `feat/hero-cinematic`)
 
