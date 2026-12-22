@@ -13,6 +13,7 @@ import { ProductCard } from '@/components/product/product-card';
 import { boutique } from '@/data/boutique';
 import { brandsByCount } from '@/lib/catalog/filters';
 import { availableNotes } from '@/lib/scent/families';
+import { isWearable } from '@/lib/scent/match';
 import { selectHeroScents } from '@/lib/scent/hero';
 import { getSupabaseCategories, getSupabaseProducts } from '@/lib/supabase/catalog';
 import type { Product } from '@/types/catalog';
@@ -23,7 +24,7 @@ function explorerNotes(products: Product[]): ExplorerNote[] {
   const shown = new Map<string, number>();
   return availableNotes(products.filter((product) => product.stock > 0)).slice(0, 12).map(({ family, products: found }) => {
     // Lo stesso profumo ha molte note: chi è già comparso lascia il posto agli altri.
-    const picks = [...found].sort((a, b) => (shown.get(a.id) ?? 0) - (shown.get(b.id) ?? 0) || favour(b) - favour(a)).slice(0, 3);
+    const picks = [...found].sort((a, b) => Number(isWearable(b)) - Number(isWearable(a)) || (shown.get(a.id) ?? 0) - (shown.get(b.id) ?? 0) || favour(b) - favour(a)).slice(0, 3);
     picks.forEach(({ id }) => shown.set(id, (shown.get(id) ?? 0) + 1));
     return {
       id: family.id, label: family.label, arabic: family.arabic, ingredient: family.ingredient,

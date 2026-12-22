@@ -13,7 +13,7 @@ const tasteOf: Record<Taste, IngredientId[]> = {
   spezie: ['cinnamon', 'anise', 'saffron', 'nutmeg', 'cardamom', 'black-pepper', 'pink-pepper', 'clove']
 };
 const strength: Record<string, number> = { Morbido: 1, Intenso: 2, 'Molto intenso': 3 };
-const isWearable = (product: Product) => product.stock > 0 && !product.categories.includes('casa') && !product.categories.includes('set-regalo');
+export const isWearable = (product: Product) => product.stock > 0 && !product.categories.includes('casa') && !product.categories.includes('set-regalo');
 const lower = (names: string[]) => [...new Set(names)].slice(0, 3).map((name) => name.toLowerCase()).join(', ');
 
 /** Tre proposte in ordine di affinità, ognuna con i motivi letti dalla sua scheda. */
