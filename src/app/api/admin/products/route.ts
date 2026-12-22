@@ -2,9 +2,16 @@ import { readJsonBody } from '@/lib/security/json-body';
 import { NextResponse } from 'next/server';
 import { requireAdminApiSession } from '@/lib/admin/auth';
 import { getSupabaseProducts } from '@/lib/supabase/catalog';
-import { setAdminProductVisibility, softDeleteAdminProduct, upsertAdminProduct } from '@/lib/supabase/admin-products';
+import { setAdminProductsDiscount, setAdminProductVisibility, softDeleteAdminProduct, upsertAdminProduct } from '@/lib/supabase/admin-products';
 import { adminProductSchema } from '@/lib/validations/product';
 import { z } from 'zod';
+
+const productIds = z.array(z.string().uuid()).min(1).max(200);
+const changeSchema = z.union([
+  z.object({ productId: z.string().uuid(), visible: z.boolean() }).strict(),
+  z.object({ productIds, visible: z.boolean() }).strict(),
+  z.object({ productIds, discount: z.number().int().min(0).max(80) }).strict()
+]);
 
 export async function GET() {
   try {
@@ -34,9 +41,12 @@ export async function PATCH(request: Request) {
   try {
     const admin = await requireAdminApiSession();
     if (!admin) return unauthorized();
-    const parsed = z.object({ productId: z.string().uuid(), visible: z.boolean() }).safeParse(await readJsonBody(request));
+    const parsed = changeSchema.safeParse(await readJsonBody(request));
     if (!parsed.success) return NextResponse.json({ error: 'Dati prodotto non validi' }, { status: 400 });
-    await setAdminProductVisibility(parsed.data.productId, parsed.data.visible);
+    const change = parsed.data;
+    if ('discount' in change) await setAdminProductsDiscount(change.productIds, change.discount);
+    else if ('productIds' in change) await Promise.all(change.productIds.map((id) => setAdminProductVisibility(id, change.visible)));
+    else await setAdminProductVisibility(change.productId, change.visible);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 });

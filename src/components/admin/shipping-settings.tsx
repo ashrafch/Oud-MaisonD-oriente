@@ -106,7 +106,7 @@ ON CONFLICT (key) DO NOTHING;`}</pre>
         </div>
         <div className="mt-6 rounded-2xl bg-oud/5 p-4" role="status">
           <p className="text-sm text-ink/70">{isDirty ? 'Dopo il salvataggio' : 'In vigore adesso'}</p>
-          <p className="mt-1 font-serif text-xl leading-snug">{describeRule({ baseCost: draft.baseCost || 0, freeThreshold: draft.freeThreshold || 0 })}</p>
+          <p className="mt-1 font-semibold text-base leading-snug">{describeRule({ baseCost: draft.baseCost || 0, freeThreshold: draft.freeThreshold || 0 })}</p>
         </div>
         <div className="mt-6 flex flex-wrap gap-3">
           <button type="submit" className="btn btn-primary" disabled={isSaving || !isDirty}>{isSaving ? 'Salvo…' : 'Salva'}</button>

@@ -1,6 +1,20 @@
 # Project checklist e quadro produzione
 
-Ultimo aggiornamento: 19/12/2026
+Ultimo aggiornamento: 22/12/2026
+
+## Maison experience — 22/12/2026, branch `feat/maison-experience`
+
+- [x] Due ambienti in `globals.css`: `.night` per guardare e scegliere (home, catalogo, schede, preferiti, boutique), `.day` per pagare e leggere (carrello, checkout, ordine, pagine di servizio). I componenti usano solo i colori `fg soft line accent panel`.
+- [x] Caratteri nel progetto (`src/app/fonts`, licenza OFL): Italiana per i titoli, Hanken Grotesk per testi e cifre, Aref Ruqaa per le parole arabe. Prima i caratteri del marchio non venivano mai caricati.
+- [x] Marchio vero nell'intestazione, nel footer e nel pannello (`public/wordmark.webp`, ricavato dal logo).
+- [x] Home: "Parti da una nota", mondi per categoria, quiz con una domanda alla volta che spiega il perché, boutique.
+- [x] Note come filtro del catalogo (`?nota=rosa&nota=ambra`), ricerca immediata dall'intestazione, 24 prodotti alla volta con ritorno allo stesso punto dell'elenco.
+- [x] Scheda prodotto: evoluzione delle note nel tempo, intensità, profumi simili con le note in comune, barra d'acquisto su telefono.
+- [x] SEO: dati strutturati per negozio, prodotti, percorsi e FAQ; immagine di condivisione; pagina 404 con proposte.
+- [x] Pannello: selezione di più prodotti per mostrarli, nasconderli o scontarli insieme; prodotti e ordini scaricabili per Excel; nuova pagina di accesso.
+- [x] Testi legali: corretti accenti e refusi, tolti i segnaposto visibili ai clienti.
+- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [ ] Impostare `NEXT_PUBLIC_BUSINESS_FISCAL_DATA` (ragione sociale e partita IVA): finché manca, il footer non le mostra.
 
 ## Negozio e pannello più semplici — 19/12/2026, pubblicato in Production
 
@@ -14,7 +28,7 @@ Ultimo aggiornamento: 19/12/2026
 - [x] Pannello riordinato (Oggi, Clienti, Prodotti, Magazzino, Categorie, Codici sconto, Spedizione) e usabile da telefono.
 - [x] Modifiche a prezzi, scorte, visibilità e categorie visibili nel negozio entro un minuto (`revalidate = 60`).
 - [x] Sitemap e robots generati dal dominio configurato: i vecchi file puntavano a localhost.
-- [ ] Comandi della hero centrati sotto il flacone (branch `fix/hero-controls`): da pubblicare.
+- [x] Comandi della hero centrati sotto il flacone: pubblicato.
 - [ ] Provare il sito su un telefono reale.
 - [ ] Provare in Preview un pagamento Stripe di test e le email Resend: in locale sono stati esclusi.
 - [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER` e `NEXT_PUBLIC_CONTACT_EMAIL`: finché mancano, WhatsApp ed email non compaiono.

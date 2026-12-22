@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Image from 'next/image';
 import { SprayCan } from 'lucide-react';
 import { BottleTurntable } from '@/components/storefront/bottle-turntable';
-import { NotePyramid, type NoteFocus } from '@/components/storefront/note-pyramid';
+import { ScentMoments } from '@/components/product/scent-moments';
+import type { NoteFocus } from '@/components/storefront/note-pyramid';
 import { ScentBurst } from '@/components/storefront/scent-burst';
 import { createAtmosphere, hexToRgb } from '@/lib/scent/atmosphere';
 import type { BottleRenderer } from '@/lib/scent/bottle-renderer';
@@ -24,6 +25,7 @@ export function ProductScent({ product, children }: { product: Product; children
   const bottle = useRef<BottleRenderer | null>(null);
   const pointer = useRef<[number, number] | null>(null);
   const notes = scentNotes(product.notes);
+  const onSkin = !product.categories.includes('casa');
   const turntable = hasTurntable(product.slug);
   const mood = scentMood(product.slug);
   const onRenderer = useCallback((_: string, renderer: BottleRenderer | null) => { bottle.current = renderer; }, []);
@@ -118,10 +120,10 @@ export function ProductScent({ product, children }: { product: Product; children
       <div>
         {children}
         {notes.length ? (
-          <div className="mt-8">
-            <h2 className="font-serif text-3xl">Note olfattive</h2>
-            <NotePyramid notes={notes} onFocus={setFocus} className="mt-4" />
-          </div>
+          <section className="mt-12" aria-labelledby="note-olfattive">
+            <h2 id="note-olfattive" className="mb-5 font-serif text-3xl sm:text-4xl">{onSkin ? 'Come cambia con te' : 'Note olfattive'}</h2>
+            <ScentMoments notes={notes} onSkin={onSkin} onFocus={setFocus} />
+          </section>
         ) : null}
       </div>
     </div>

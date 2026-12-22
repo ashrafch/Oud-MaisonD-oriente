@@ -11,11 +11,17 @@ const config: Config = {
         cream: '#fbf5ec',
         mist: '#f4efe6',
         bark: '#4e3427',
-        sage: '#78866b'
+        sage: '#78866b',
+        night: '#260b07',
+        fg: 'var(--fg)',
+        soft: 'var(--soft)',
+        line: 'var(--line)',
+        accent: 'var(--accent)',
+        panel: 'var(--panel)'
       },
       fontFamily: {
-        sans: ['var(--font-sans)', 'Inter', 'system-ui', 'sans-serif'],
-        serif: ['var(--font-serif)', 'Cormorant Garamond', 'Georgia', 'serif']
+        sans: ['var(--font-sans)', 'system-ui', 'sans-serif'],
+        serif: ['var(--font-digits)', 'var(--font-serif)', 'Georgia', 'serif']
       },
       boxShadow: {
         soft: '0 24px 70px rgba(23, 20, 18, 0.12)'

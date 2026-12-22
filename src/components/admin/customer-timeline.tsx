@@ -50,7 +50,7 @@ export function CustomerTimeline() {
           <details key={email} className="surface group">
             <summary className="flex cursor-pointer list-none items-center gap-4 p-5">
               <div className="min-w-0 flex-1">
-                <h2 className="font-serif text-2xl leading-tight">{customer.fullName || email}</h2>
+                <h2 className="font-semibold text-lg leading-tight">{customer.fullName || email}</h2>
                 <p className="mt-1 text-sm text-ink/70">{list.length} {list.length === 1 ? 'ordine' : 'ordini'} · ultimo il {date(list[0].createdAt)}</p>
               </div>
               <p className="text-right"><span className="block text-lg font-bold tabular-nums">{formatPrice(spent)}</span><span className="text-xs text-ink/70">speso</span></p>

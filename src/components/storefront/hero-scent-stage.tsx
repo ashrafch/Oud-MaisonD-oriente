@@ -340,7 +340,7 @@ export function HeroScentStage({ scents, children }: { scents: HeroScent[]; chil
                 </div>
               ) : null}
             </div>
-            <NotePyramid key={`notes-${scent.slug}`} notes={scent.notes} onFocus={setFocus} tone="dark" className="cine-notes" />
+            <NotePyramid key={`notes-${scent.slug}`} notes={scent.notes} onFocus={setFocus} className="cine-notes" />
           </div>
         </div>
         <div className="cine-bars" aria-hidden="true" />

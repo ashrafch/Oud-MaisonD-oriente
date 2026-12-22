@@ -21,19 +21,20 @@ export function WishlistClient({ initialProducts = [] }: { initialProducts?: Pro
     .filter((product): product is Product => Boolean(product));
 
   return (
-    <section className="container py-12">
-      <h1 className="font-serif text-4xl sm:text-5xl">I tuoi preferiti</h1>
-      {products.length ? (
-        <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => <ProductCard key={product.id} product={product} />)}
-        </div>
-      ) : (
-        <div className="mt-8 surface p-10 text-center">
-          <p className="font-serif text-3xl">Nessun prodotto salvato</p>
-          <p className="mt-2 text-sm text-ink/60">Tocca il cuore accanto a un profumo per ritrovarlo qui.</p>
-          <Button href="/products" className="mt-6">Scopri i profumi</Button>
-        </div>
-      )}
-    </section>
+    <div className="night">
+      <section className="container min-h-[70vh] pb-20 pt-6 sm:pt-10">
+        <h1 className="font-serif text-5xl leading-none sm:text-7xl">I tuoi preferiti</h1>
+        {products.length ? (
+          <div className="mt-9 grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-5 xl:grid-cols-4">
+            {products.map((product) => <ProductCard key={product.id} product={product} />)}
+          </div>
+        ) : (
+          <div className="mt-6 max-w-md">
+            <p className="text-lg leading-8 text-soft">Qui non c’è ancora nulla. Tocca il cuore su un profumo e lo ritrovi in questa pagina, anche la prossima volta.</p>
+            <Button href="/products" variant="gold" className="mt-7">Scopri i profumi</Button>
+          </div>
+        )}
+      </section>
+    </div>
   );
 }

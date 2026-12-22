@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight, Plus, Search, Store, Truck } from 'lucide-react';
+import { ArrowRight, Download, Plus, Search, Store, Truck } from 'lucide-react';
+import { downloadCsv } from '@/lib/admin/csv';
 import { formatPrice, useCartStore } from '@/lib/cart/store';
 import { getOrderStage, isOpenStage, nextStep, orderCode, stageLabel, type OrderStage } from '@/lib/orders/workflow';
 import type { AdminOrder } from '@/lib/supabase/orders';
@@ -64,6 +65,13 @@ export function OrdersClient() {
       .some((value) => value?.toLowerCase().includes(term));
   }), [queue, staged, term]);
 
+  const exportAll = () => downloadCsv('ordini-oude', [
+    ['Codice', 'Data', 'Cliente', 'Email', 'Telefono', 'Prodotti', 'Totale', 'Pagato', 'Stato', 'Consegna', 'Indirizzo', 'CAP', 'Città', 'Tracciamento'],
+    ...staged.map(({ order, stage }) => [orderCode(order.id), new Date(order.createdAt).toLocaleDateString('it-IT'), order.customer.fullName, order.customer.email, order.customer.phone,
+      order.items.map((item) => `${item.quantity}× ${item.productName ?? 'Prodotto'}`).join(', '), order.total, order.paymentStatus === 'paid' ? 'Sì' : 'No', stageLabel(stage, order.deliveryMethod),
+      order.deliveryMethod === 'pickup' ? 'Ritiro' : 'Spedizione', order.customer.address, order.customer.zip, order.customer.city, order.trackingCode])
+  ]);
+
   const request = async (method: 'PATCH' | 'POST', body: object) => {
     setIsSaving(true);
     try {
@@ -111,6 +119,7 @@ export function OrdersClient() {
   return (
     <section>
       <AdminHeading title="Ordini" detail="Ogni ordine mostra a che punto è e un solo pulsante: il passo successivo.">
+        <button type="button" className="btn btn-outline" disabled={!orders.length} onClick={exportAll}><Download size={17} /> Scarica per Excel</button>
         <button type="button" className="btn btn-primary" onClick={() => setIsCreating(true)}><Plus size={17} /> Nuovo ordine</button>
       </AdminHeading>
 
@@ -177,7 +186,7 @@ function OrderRow({ order, stage, disabled, onOpen, onAdvance }: { order: AdminO
     <article className="surface relative grid gap-4 p-5 transition-shadow hover:shadow-soft xl:grid-cols-[minmax(0,1fr)_minmax(380px,1.1fr)_230px] xl:items-center">
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h2 className="font-serif text-2xl leading-tight">
+          <h2 className="font-semibold text-lg leading-tight">
             <button type="button" className="text-left after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-saffron" onClick={onOpen}>{order.customer.fullName || 'Cliente'}</button>
           </h2>
           <PaymentBadge order={order} />

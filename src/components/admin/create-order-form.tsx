@@ -75,7 +75,7 @@ export function CreateOrderForm({ onCreated }: { onCreated: (orderId: string) =>
   return (
     <form className="grid gap-5 lg:grid-cols-2" onSubmit={(event) => void submit(event)}>
       <section className="surface grid content-start gap-4 p-5">
-        <h3 className="font-serif text-2xl">Profumi</h3>
+        <h3 className="font-semibold text-lg">Profumi</h3>
         {productsError ? <p role="alert" className="text-sm text-oud">Catalogo non caricato. Chiudi e riprova.</p> : null}
         <label className="relative block">
           <Search className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-ink/60" size={16} />
@@ -106,7 +106,7 @@ export function CreateOrderForm({ onCreated }: { onCreated: (orderId: string) =>
       </section>
 
       <section className="surface grid content-start gap-4 p-5">
-        <h3 className="font-serif text-2xl">Cliente</h3>
+        <h3 className="font-semibold text-lg">Cliente</h3>
         {input('fullName', 'Nome e cognome', { required: true, minLength: 2 })}
         <div className="grid gap-4 sm:grid-cols-2">{input('email', 'Email', { type: 'email', required: true })}{input('phone', 'Telefono', { type: 'tel' })}</div>
         <fieldset className="flex flex-wrap gap-2"><legend className="mb-2 text-sm font-semibold">Consegna</legend>

@@ -51,7 +51,7 @@ export function BundleBuilder({ products }: { products: Product[] }) {
     <section id="componi" className="compose scroll-mt-16" aria-labelledby="componi-titolo">
       <div className="container grid gap-8 py-14 sm:py-20 lg:grid-cols-[.8fr_1.4fr] lg:items-center lg:gap-14">
         <div>
-          <h2 id="componi-titolo" className="font-serif text-4xl leading-[1.05] sm:text-6xl">Componi la tua <em className="font-normal text-saffron">selezione</em></h2>
+          <h2 id="componi-titolo" className="font-serif text-4xl leading-[1.05] sm:text-6xl">Componi la tua <em className="text-saffron">selezione</em></h2>
           <p className="mt-5 max-w-md leading-7 text-cream/80">Due o tre profumi da alternare, o un regalo scelto da te. Tocca uno spazio: dal secondo in poi ti mostriamo prima quelli che hanno note in comune.</p>
           <div className="mt-7 flex flex-wrap items-center gap-x-6 gap-y-4" aria-live="polite">
             <button type="button" className="btn btn-gold" disabled={missing > 0} onClick={addAll}><ShoppingBag size={18} aria-hidden="true" /> Aggiungi al carrello</button>
@@ -71,7 +71,7 @@ export function BundleBuilder({ products }: { products: Product[] }) {
                       // eslint-disable-next-line @next/next/no-img-element
                       <img key={id} src={ingredientSrc(id)} alt="" width={320} height={320} className="h-8 w-8 object-contain" />
                     ))}</span>
-                    <p className="mt-1 font-serif text-xl leading-tight">{product.name}</p>
+                    <p className="mt-1 font-serif text-2xl leading-tight">{product.name}</p>
                     <p className="mt-1 text-sm text-cream/80">{formatPrice(product.price)}</p>
                   </div>
                   <button type="button" className="icon-btn !absolute right-2 top-2 z-[3] bg-[#230b08]/70" aria-label={`Togli ${product.name}`} onClick={() => place(index, null)}><X size={18} /></button>
@@ -99,7 +99,7 @@ export function BundleBuilder({ products }: { products: Product[] }) {
               <button type="button" className="group flex w-full items-center gap-4 py-3 text-left" onClick={() => { if (openPlace !== null) place(openPlace, product); setOpenPlace(null); setQuery(''); }}>
                 <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="64px" className="object-cover" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-serif text-xl leading-tight transition-colors group-hover:text-oud">{product.name}</span>
+                  <span className="block font-serif text-2xl leading-tight transition-colors group-hover:text-oud">{product.name}</span>
                   <span className="mt-0.5 block text-sm text-ink/70">{product.brand}</span>
                   {shared.length ? <span className="mt-1 flex items-center gap-1 text-sm text-oud">{shared.slice(0, 3).map((id) => (
                     // eslint-disable-next-line @next/next/no-img-element

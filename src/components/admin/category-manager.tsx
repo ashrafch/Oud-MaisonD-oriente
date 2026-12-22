@@ -97,7 +97,7 @@ export function CategoryManager() {
         {categories.map((category) => (
           <article key={category.slug} className="surface flex items-center gap-3 px-5 py-4">
             <div className={cn('min-w-0 flex-1', !category.isVisible && 'opacity-60')}>
-              <h2 className="font-serif text-2xl leading-tight">{category.name}</h2>
+              <h2 className="font-semibold text-lg leading-tight">{category.name}</h2>
               {category.description || !category.isVisible ? <p className="mt-1 text-sm text-ink/70">{[category.isVisible ? '' : 'Nascosta', category.description].filter(Boolean).join(' · ')}</p> : null}
             </div>
             <button type="button" className="icon-btn" aria-label={`${category.isVisible ? 'Nascondi' : 'Mostra'} ${category.name}`} title={category.isVisible ? 'Visibile: tocca per nascondere' : 'Nascosta: tocca per mostrare'} onClick={() => void toggleVisibility(category)}>

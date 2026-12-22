@@ -28,14 +28,16 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   if (!category) notFound();
   const items = products.filter((product) => product.categories.includes(category.slug));
   return (
-    <section className="container py-10 sm:py-14">
+    <div className="night">
+    <section className="container min-h-[70vh] pb-20 pt-6 sm:pt-10">
       {items.length ? <ProductCatalogClient key={slug} title={category.name} description={category.description} initialProducts={items} /> : (
         <>
-          <h1 className="font-serif text-4xl sm:text-6xl">{category.name}</h1>
-          <p className="mt-4 text-ink/75">Al momento non ci sono prodotti in questa categoria.</p>
+          <h1 className="font-serif text-5xl sm:text-7xl">{category.name}</h1>
+          <p className="mt-4 text-soft">Al momento non ci sono prodotti in questa categoria.</p>
           <Link href="/products" className="boutique-text-link mt-3">Scopri tutti i profumi</Link>
         </>
       )}
     </section>
+    </div>
   );
 }

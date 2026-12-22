@@ -1,3 +1,4 @@
+import { hasNoteId } from '../scent/families.ts';
 import type { Product } from '@/types/catalog';
 
 export const priceRanges = [
@@ -16,9 +17,9 @@ export const sorts = [
   { id: 'prezzo-giu', label: 'Prezzo: dal più alto' }
 ];
 
-export type CatalogFilters = { query: string; categories: string[]; brands: string[]; prices: string[]; intensities: string[]; sort: string };
+export type CatalogFilters = { query: string; categories: string[]; brands: string[]; prices: string[]; intensities: string[]; notes: string[]; sort: string };
 
-export const noFilters: CatalogFilters = { query: '', categories: [], brands: [], prices: [], intensities: [], sort: 'consigliati' };
+export const noFilters: CatalogFilters = { query: '', categories: [], brands: [], prices: [], intensities: [], notes: [], sort: 'consigliati' };
 
 /** Le linee di uno stesso marchio ("Lattafa Pride", "Lattafa (Poise)") si cercano con il nome principale. */
 export function mainBrand(brand: string): string {
@@ -42,12 +43,16 @@ export function matchesSearch(product: Product, query: string): boolean {
 const anyOrAll = (selected: string[], test: (value: string) => boolean) => !selected.length || selected.some(test);
 
 export function filterProducts(products: Product[], filters: CatalogFilters): Product[] {
-  const score = (product: Product) => (product.stock > 0 ? 10 : 0) + (product.tags.includes('bestseller') ? 2 : 0) + (product.tags.includes('nuovo') ? 1 : 0);
+  const words = plain(filters.query).split(/\s+/).filter(Boolean);
+  const inName = (product: Product) => words.length > 0 && words.every((word) => plain(`${product.name} ${product.brand}`).includes(word));
+  const score = (product: Product) => (inName(product) ? 5 : 0) + (product.stock > 0 ? 10 : 0) + (product.tags.includes('bestseller') ? 2 : 0) + (product.tags.includes('nuovo') ? 1 : 0);
   return products
     .filter((product) =>
       matchesSearch(product, filters.query)
       && anyOrAll(filters.categories, (slug) => product.categories.includes(slug))
       && anyOrAll(filters.brands, (brand) => mainBrand(product.brand) === brand)
+      // Tra le altre voci basta una; le note invece si sommano: chi sceglie rosa e oud li vuole insieme.
+      && filters.notes.every((note) => hasNoteId(product, note))
       && anyOrAll(filters.intensities, (intensity) => product.intensity === intensity)
       && anyOrAll(filters.prices, (id) => { const range = priceRanges.find((entry) => entry.id === id); return Boolean(range && product.price >= range.min && product.price < range.max); }))
     .sort((a, b) => {
@@ -58,7 +63,7 @@ export function filterProducts(products: Product[], filters: CatalogFilters): Pr
     });
 }
 
-const listParams = { categories: 'categoria', brands: 'marchio', prices: 'prezzo', intensities: 'intensita' } as const;
+const listParams = { categories: 'categoria', brands: 'marchio', prices: 'prezzo', intensities: 'intensita', notes: 'nota' } as const;
 
 export function filtersFromParams(params: URLSearchParams): CatalogFilters {
   const sort = params.get('ordina') ?? '';
@@ -68,6 +73,7 @@ export function filtersFromParams(params: URLSearchParams): CatalogFilters {
     brands: params.getAll(listParams.brands),
     prices: params.getAll(listParams.prices),
     intensities: params.getAll(listParams.intensities),
+    notes: params.getAll(listParams.notes),
     sort: sorts.some((entry) => entry.id === sort) ? sort : noFilters.sort
   };
 }

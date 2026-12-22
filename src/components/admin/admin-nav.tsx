@@ -45,19 +45,19 @@ export function AdminNav(props: AdminNavProps) {
   return (
     <>
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 overflow-y-auto border-r border-ink/10 bg-white p-4 lg:block">
-        <p className="px-3 pb-4 pt-1 font-serif text-3xl">OUDE</p>
+        <p className="px-3 pb-5 pt-1"><span aria-hidden="true" className="wordmark w-24" /><span className="sr-only">OUDÉ</span></p>
         <NavContent {...props} pathname={pathname} toHandle={toHandle} />
       </aside>
 
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-ink/10 bg-white px-4 py-2 lg:hidden">
-        <p className="font-serif text-2xl">OUDE</p>
+        <p><span aria-hidden="true" className="wordmark w-20" /><span className="sr-only">OUDÉ</span></p>
         <div className="flex items-center gap-1">
           <Link href="/admin/orders" className="chip !min-h-11">Ordini{toHandle ? <Badge total={toHandle} /> : null}</Link>
           <button type="button" className="icon-btn" aria-label="Apri il menu" onClick={() => drawer.current?.showModal()}><Menu size={22} /></button>
         </div>
       </header>
       <dialog ref={drawer} aria-label="Menu del pannello" className="m-0 ml-auto h-dvh max-h-none w-[300px] max-w-[86vw] overflow-y-auto bg-white p-4 text-ink backdrop:bg-ink/55 lg:hidden" onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
-        <div className="mb-2 flex items-center justify-between"><p className="px-3 font-serif text-2xl">Menu</p><button type="button" className="icon-btn" aria-label="Chiudi il menu" onClick={() => drawer.current?.close()}><X size={20} /></button></div>
+        <div className="mb-2 flex items-center justify-between"><p className="px-3 font-semibold text-lg">Menu</p><button type="button" className="icon-btn" aria-label="Chiudi il menu" onClick={() => drawer.current?.close()}><X size={20} /></button></div>
         <NavContent {...props} pathname={pathname} toHandle={toHandle} />
       </dialog>
     </>

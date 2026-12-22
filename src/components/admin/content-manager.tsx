@@ -36,7 +36,7 @@ export function ContentManager() {
   return (
     <section className="grid gap-8 lg:grid-cols-[260px_1fr]">
       <aside className="h-fit surface p-4">
-        <p className="font-serif text-3xl">Pagine</p>
+        <p className="font-semibold text-xl">Pagine</p>
         <div className="mt-4 grid gap-2">
           {pages.map((page) => (
             <button key={page.slug} className={`rounded px-3 py-2 text-left text-sm font-semibold ${selectedSlug === page.slug ? 'bg-oud text-white' : 'hover:bg-mist'}`} onClick={() => setSelectedSlug(page.slug)}>{page.title}</button>

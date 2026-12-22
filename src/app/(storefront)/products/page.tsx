@@ -8,8 +8,10 @@ export const metadata: Metadata = { title: 'Tutti i profumi', description: 'Il c
 export default async function ProductsPage() {
   const [products, categories] = await Promise.all([getSupabaseProducts(), getSupabaseCategories()]);
   return (
-    <section className="container py-10 sm:py-14">
+    <div className="night">
+    <section className="container min-h-[70vh] pb-20 pt-6 sm:pt-10">
       <ProductCatalogClient title="Tutti i profumi" initialProducts={products} initialCategories={categories} />
     </section>
+    </div>
   );
 }

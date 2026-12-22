@@ -52,7 +52,7 @@ export function DashboardClient() {
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.4fr_1fr]">
         <section className="surface p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-3"><h2 className="font-serif text-2xl">Ultimi ordini</h2><Link href="/admin/orders" className="boutique-text-link">Tutti gli ordini</Link></div>
+          <div className="flex items-center justify-between gap-3"><h2 className="font-semibold text-lg">Ultimi ordini</h2><Link href="/admin/orders" className="boutique-text-link">Tutti gli ordini</Link></div>
           <ul className="mt-2 divide-y divide-ink/10">
             {orders.slice(0, 6).map((order) => (
               <li key={order.id}>
@@ -69,13 +69,13 @@ export function DashboardClient() {
 
         <div className="grid content-start gap-6">
           <section className="surface p-5 sm:p-6">
-            <h2 className="font-serif text-2xl">Incasso degli ultimi 30 giorni</h2>
+            <h2 className="font-semibold text-lg">Incasso degli ultimi 30 giorni</h2>
             <p className="mt-2 text-3xl font-bold tabular-nums">{updatedAt ? formatPrice(month) : '–'}</p>
             <p className="mt-1 text-sm text-ink/70">Solo ordini pagati, esclusi i rimborsi.{previous ? ` Nei 30 giorni prima: ${formatPrice(previous)}.` : ''}</p>
           </section>
 
           <section className="surface p-5 sm:p-6">
-            <h2 className="font-serif text-2xl">Da riordinare</h2>
+            <h2 className="font-semibold text-lg">Da riordinare</h2>
             {productsError ? <LoadError what="Magazzino non caricato" message={productsError} onRetry={() => void reload()} /> : null}
             <ul className="mt-2 divide-y divide-ink/10 text-sm">
               {lowStock.slice(0, 5).map((product) => <li key={product.id} className="flex justify-between gap-3 py-2.5"><span>{product.name}</span><span className="shrink-0 font-semibold">{product.stock <= 0 ? 'Esaurito' : product.stock === 1 ? '1 pezzo' : `${product.stock} pezzi`}</span></li>)}
@@ -86,7 +86,7 @@ export function DashboardClient() {
 
           {bestSellers.length ? (
             <section className="surface p-5 sm:p-6">
-              <h2 className="font-serif text-2xl">I più venduti</h2>
+              <h2 className="font-semibold text-lg">I più venduti</h2>
               <ol className="mt-2 divide-y divide-ink/10 text-sm">
                 {bestSellers.map(([name, quantity]) => <li key={name} className="flex justify-between gap-3 py-2.5"><span>{name}</span><span className="shrink-0 font-semibold">{quantity} {quantity === 1 ? 'venduto' : 'venduti'}</span></li>)}
               </ol>

@@ -15,17 +15,16 @@ const layers: { id: NoteLayer; label: string }[] = [
 type NotePyramidProps = {
   notes: ScentNote[];
   onFocus: (focus: NoteFocus) => void;
-  tone?: 'dark' | 'light';
   className?: string;
 };
 
-export function NotePyramid({ notes, onFocus, tone = 'light', className }: NotePyramidProps) {
+export function NotePyramid({ notes, onFocus, className }: NotePyramidProps) {
   const [pinned, setPinned] = useState<NoteLayer | null>(null);
   const focusOf = (layer: NoteLayer | null): NoteFocus =>
     layer ? notes.flatMap(note => (note.layer === layer && note.ingredient ? [note.ingredient] : [])) : null;
 
   return (
-    <div role="group" aria-label="Note olfattive" className={cn('note-pyramid', className)} data-tone={tone} onMouseLeave={() => onFocus(focusOf(pinned))}>
+    <div role="group" aria-label="Note olfattive" className={cn('note-pyramid', className)} onMouseLeave={() => onFocus(focusOf(pinned))}>
       {layers.map(({ id, label }) => {
         const names = notes.filter(note => note.layer === id).map(note => note.name);
         if (!names.length) return null;

@@ -1,4 +1,5 @@
 import type { Product } from '@/types/catalog';
+import { discountedPrice } from '@/lib/admin/discount';
 import { createSupabaseServiceClient } from './server';
 import { validateImageBytes } from '@/lib/security/image-validation';
 
@@ -85,6 +86,19 @@ export async function setAdminProductVisibility(productId: string, visible: bool
   const status = !visible ? 'hidden' : data.stock > 0 ? 'published' : 'sold_out';
   const { error: saveError } = await supabase.from('products').update({ status, updated_at: new Date().toISOString() }).eq('id', productId);
   if (saveError) throw saveError;
+}
+
+export async function setAdminProductsDiscount(productIds: string[], percent: number) {
+  const supabase = createSupabaseServiceClient() as SupabaseServiceClient;
+  if (!supabase) throw new Error('Supabase service client non configurato');
+  const { data, error } = await supabase.from('products').select('id, price, compare_at_price').in('id', productIds);
+  if (error) throw error;
+  const saved = await Promise.all((data as { id: string; price: number | string; compare_at_price: number | string | null }[]).map((row) => {
+    const next = discountedPrice(Number(row.price), row.compare_at_price === null ? null : Number(row.compare_at_price), percent);
+    return supabase.from('products').update({ price: next.price, compare_at_price: next.compareAt, updated_at: new Date().toISOString() }).eq('id', row.id);
+  }));
+  const failed = saved.filter((result: { error: unknown }) => result.error).length;
+  if (failed) throw new Error(`${failed} prodotti non aggiornati: ripeti l’operazione`);
 }
 
 export async function softDeleteAdminProduct(productId: string) {

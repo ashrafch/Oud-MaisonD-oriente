@@ -85,7 +85,7 @@ export function CollectionManager() {
         {collections.map((collection) => (
           <article key={collection.slug} className="flex flex-col gap-4 surface p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <p className="font-serif text-2xl">{collection.name}</p>
+              <p className="font-semibold text-lg">{collection.name}</p>
               <p className="text-sm text-ink/55">{collection.slug}</p>
               <p className="mt-2 text-sm text-ink/65">{collection.description}</p>
             </div>

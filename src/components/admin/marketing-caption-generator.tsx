@@ -72,7 +72,7 @@ export function MarketingCaptionGenerator() {
       {error ? <LoadError what="Prodotti non caricati" message={error} onRetry={() => void reload()} /> : null}
       <div className="mt-8 grid gap-6 lg:grid-cols-[360px_1fr]">
         <div className="surface p-5">
-          <p className="flex items-center gap-2 font-serif text-3xl"><Megaphone size={20} className="text-oud" /> Di cosa parliamo</p>
+          <p className="flex items-center gap-2 font-semibold text-xl"><Megaphone size={20} className="text-oud" /> Di cosa parliamo</p>
           <div className="mt-5 grid gap-4">
             <label className="grid gap-2 text-sm font-semibold">Prodotto
               <select className="field font-normal" value={product?.id ?? ''} onChange={(event) => setProductId(event.target.value)}>
@@ -100,7 +100,7 @@ export function MarketingCaptionGenerator() {
         </div>
         <div className="surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-serif text-3xl">Testo pronto</p>
+            <p className="font-semibold text-xl">Testo pronto</p>
             <div className="flex gap-2">
               <button className="btn btn-outline" onClick={() => void copy()}><Copy size={17} /> Copia</button>
               <button className="btn btn-primary" onClick={() => void savePost()}><Save size={17} /> Salva</button>
@@ -114,7 +114,7 @@ export function MarketingCaptionGenerator() {
           <article key={post.id} className="surface p-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="font-serif text-2xl">{post.channel} · {statusLabels[post.status]}</p>
+                <p className="font-semibold text-lg">{post.channel} · {statusLabels[post.status]}</p>
                 <p className="mt-1 text-sm text-ink/55">{post.productName ?? 'Senza prodotto'} {post.scheduledAt ? `· ${new Date(post.scheduledAt).toLocaleString('it-IT')}` : ''}</p>
               </div>
               <button className="icon-btn" onClick={() => void remove(post.id)} aria-label="Elimina"><Trash2 size={17} /></button>

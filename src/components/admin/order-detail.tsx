@@ -85,7 +85,7 @@ export function OrderDetail({ order, disabled, onChange, onRefund }: OrderDetail
     <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <div className="order-2 grid grid-cols-[minmax(0,1fr)] content-start gap-5 lg:order-1">
         <section className="surface p-5">
-          <h3 className="font-serif text-2xl">Cosa preparare</h3>
+          <h3 className="font-semibold text-lg">Cosa preparare</h3>
           <ul className="mt-3 divide-y divide-ink/10">
             {order.items.map((item) => (
               <li key={item.productId} className="flex items-center gap-3 py-3 text-sm">
@@ -107,7 +107,7 @@ export function OrderDetail({ order, disabled, onChange, onRefund }: OrderDetail
         </section>
 
         <section className="surface p-5">
-          <h3 className="font-serif text-2xl">{order.customer.fullName || 'Cliente'}</h3>
+          <h3 className="font-semibold text-lg">{order.customer.fullName || 'Cliente'}</h3>
           <div className="mt-3 flex items-start gap-3 text-sm">
             {pickup ? <Store size={18} className="mt-0.5 shrink-0 text-oud" /> : <MapPin size={18} className="mt-0.5 shrink-0 text-oud" />}
             <p className="flex-1 leading-6">{pickup ? 'Ritira in boutique' : address || 'Indirizzo non indicato'}</p>
@@ -126,13 +126,13 @@ export function OrderDetail({ order, disabled, onChange, onRefund }: OrderDetail
         <section className="surface p-5 lg:hidden"><StageSummary order={order} /></section>
         {step && !awaitingCard ? (
           <section className="rounded-[20px] border-2 border-oud/40 bg-white p-5">
-            <h3 className="mb-2 font-serif text-2xl">Prossimo passo</h3>
+            <h3 className="mb-2 font-semibold text-lg">Prossimo passo</h3>
             <StepForm key={stage} order={order} step={step} disabled={disabled} onChange={onChange} />
           </section>
         ) : null}
 
         <section className="surface p-5">
-          <div className="flex items-center justify-between gap-3"><h3 className="font-serif text-2xl">Pagamento</h3><PaymentBadge order={order} /></div>
+          <div className="flex items-center justify-between gap-3"><h3 className="font-semibold text-lg">Pagamento</h3><PaymentBadge order={order} /></div>
           {awaitingCard ? (
             <p className="mt-2 text-sm leading-6 text-ink/75">Il cliente non ha completato il pagamento online. Se lo completa, l’ordine si conferma da solo.</p>
           ) : null}
@@ -198,7 +198,7 @@ export function StageSummary({ order }: { order: AdminOrder }) {
   return (
     <>
       {stage === 'cancelled' || stage === 'refunded' || stage === 'payment'
-        ? <p className="text-center font-serif text-2xl">{stageLabel(stage, order.deliveryMethod)}</p>
+        ? <p className="text-center font-semibold text-lg">{stageLabel(stage, order.deliveryMethod)}</p>
         : <OrderProgress stage={stage} delivery={order.deliveryMethod} history={order.history} />}
       <p className="mt-3 text-center text-xs text-ink/70">Ricevuto il {new Date(order.createdAt).toLocaleString('it-IT', { dateStyle: 'long', timeStyle: 'short' })}</p>
     </>

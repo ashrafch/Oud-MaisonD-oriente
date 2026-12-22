@@ -37,7 +37,7 @@ export function AdminModal({ title, description, isOpen, onClose, children, size
       <div className="flex max-h-[94dvh] flex-col">
         <div className="flex items-start justify-between gap-4 border-b border-ink/10 bg-white px-5 py-4">
           <div>
-            <h2 className="font-serif text-3xl">{title}</h2>
+            <h2 className="font-semibold text-xl">{title}</h2>
             {description ? <p className="mt-1 text-sm leading-6 text-ink/70">{description}</p> : null}
           </div>
           <button type="button" aria-label="Chiudi" className="icon-btn" onClick={onClose}><X size={20} /></button>

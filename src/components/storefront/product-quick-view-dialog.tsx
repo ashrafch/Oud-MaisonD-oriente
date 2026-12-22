@@ -18,7 +18,7 @@ export function ProductQuickViewDialog({ product, onClose }: { product?: Product
 
   if (!product) return null;
   return (
-    <dialog ref={dialog} aria-labelledby="anteprima-titolo" className="m-auto max-h-[92dvh] w-[calc(100%-28px)] max-w-4xl overflow-y-auto rounded-[24px] bg-cream text-ink shadow-soft backdrop:bg-[#1d0806]/75 backdrop:backdrop-blur-sm" onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
+    <dialog ref={dialog} aria-labelledby="anteprima-titolo" className="day m-auto max-h-[92dvh] w-[calc(100%-28px)] max-w-4xl overflow-y-auto rounded-[24px] shadow-soft backdrop:bg-[#1d0806]/75 backdrop:backdrop-blur-sm" onClose={onClose} onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close(); }}>
       <button type="button" aria-label="Chiudi l’anteprima" className="icon-btn !absolute right-3 top-3 z-10 bg-cream/90" onClick={() => dialog.current?.close()}><X size={20} /></button>
       <div className="grid md:grid-cols-[.9fr_1fr]">
         <div className="relative min-h-72 bg-[#230b08] md:min-h-[520px]"><Image src={product.image} alt={product.name} fill sizes="(min-width:768px) 430px, 100vw" className="object-cover" /></div>

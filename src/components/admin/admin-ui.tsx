@@ -27,7 +27,7 @@ export function LoadError({ what, message, onRetry }: { what: string; message?: 
 export function EmptyState({ title, detail }: { title: string; detail?: string }) {
   return (
     <div className="rounded-2xl border border-dashed border-ink/20 bg-white p-10 text-center">
-      <p className="font-serif text-2xl">{title}</p>
+      <p className="font-semibold text-lg">{title}</p>
       {detail ? <p className="mt-2 text-sm text-ink/70">{detail}</p> : null}
     </div>
   );

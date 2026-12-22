@@ -33,7 +33,7 @@ export function CartLine({ item, product, onNavigate }: { item: CartItem; produc
       <Link href={`/products/${product.slug}`} onClick={onNavigate} tabIndex={-1} aria-hidden="true" className="relative h-28 w-[88px] shrink-0 overflow-hidden rounded-2xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="88px" className="object-cover" /></Link>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">
-          <div><Link href={`/products/${product.slug}`} onClick={onNavigate} className="focus-ring font-serif text-xl leading-tight hover:text-oud">{product.name}</Link><p className="mt-0.5 text-sm text-ink/70">{product.brand}</p></div>
+          <div><Link href={`/products/${product.slug}`} onClick={onNavigate} className="focus-ring font-semibold leading-tight hover:text-oud">{product.name}</Link><p className="mt-0.5 text-sm text-ink/70">{product.brand}</p></div>
           <button type="button" className="icon-btn -mr-2 -mt-2" aria-label={`Togli ${product.name} dal carrello`} title="Togli" onClick={() => removeItem(product.id)}><Trash2 size={17} /></button>
         </div>
         {product.stock < item.quantity ? <p className="mt-1 text-sm font-semibold text-oud">{product.stock > 0 ? `Ne restano solo ${product.stock}` : 'Nel frattempo è andato esaurito'}</p> : null}

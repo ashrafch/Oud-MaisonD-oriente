@@ -1,219 +1,126 @@
 'use client';
 
-import { useMemo, useState } from 'react';
-import { Sparkles, RotateCcw, Wand2 } from 'lucide-react';
-import { ProductCard } from '@/components/product/product-card';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import Image from 'next/image';
+import Link from 'next/link';
+import { ArrowLeft, RotateCcw, ShoppingBag } from 'lucide-react';
+import { formatPrice, useCartStore } from '@/lib/cart/store';
+import { ingredientSrc, type IngredientId } from '@/lib/scent/ingredients';
+import { matchQuiz, type QuizAnswers, type QuizMatch } from '@/lib/scent/match';
 import type { Product } from '@/types/catalog';
 
-type Answers = { gender?: string; family?: string; intensity?: string; occasion?: string };
+type Option = { label: string; value: string; image: IngredientId };
+type Question = { key: keyof QuizAnswers; title: string; options: Option[] };
 
-const questions = [
-  {
-    key: 'gender',
-    label: 'Per chi cerchi il profumo?',
-    options: [
-      { label: 'Per lui', value: 'uomo' },
-      { label: 'Per lei', value: 'donna' },
-      { label: 'Indifferente', value: 'unisex' }
-    ]
-  },
-  {
-    key: 'family',
-    label: 'Quali note preferisci?',
-    options: [
-      { label: 'Oud & Legnosi', value: 'oud' },
-      { label: 'Gourmand & Dolce', value: 'gourmand' },
-      { label: 'Fresco & Floreale', value: 'fresco' }
-    ]
-  },
-  {
-    key: 'intensity',
-    label: 'Quanto lo vuoi intenso?',
-    options: [
-      { label: 'Delicato', value: 'Morbido' },
-      { label: 'Intenso', value: 'Intenso' },
-      { label: 'Molto intenso', value: 'Molto intenso' }
-    ]
-  },
-  {
-    key: 'occasion',
-    label: 'Quando lo userai?',
-    options: [
-      { label: 'Di giorno', value: 'giorno' },
-      { label: 'Di sera', value: 'sera' },
-      { label: 'Ogni occasione', value: 'ogni' }
-    ]
-  }
-] as const;
-
-const INTENSITY_RANK: Record<string, number> = { Delicato: 1, Morbido: 1, Intenso: 2, 'Molto intenso': 3 };
-const FAMILY_LABEL: Record<string, string> = { oud: 'Oud & Legnosi', gourmand: 'Gourmand & Dolci', fresco: 'Fresco & Floreale' };
-const INTENSITY_LABEL: Record<string, string> = { Morbido: 'delicato', Intenso: 'intenso', 'Molto intenso': 'molto intenso' };
-const OCCASION_LABEL: Record<string, string> = { giorno: 'da giorno', sera: 'da sera', ogni: 'per ogni occasione' };
-
-function occasionScore(product: Product, occ: string) {
-  const intense = ['Intenso', 'Molto intenso'].includes(product.intensity);
-  const soft = ['Delicato', 'Morbido'].includes(product.intensity);
-  const warm = product.categories.includes('oud') || product.categories.includes('gourmand');
-  if (occ === 'sera') return (intense ? 1 : 0) + (warm ? 0.5 : 0);
-  if (occ === 'giorno') return (soft || product.intensity === 'Intenso' ? 0.9 : 0) + (!product.categories.includes('oud') ? 0.6 : 0);
-  if (occ === 'ogni') return 0.9;
-  return 0;
-}
+const questions: Question[] = [
+  { key: 'gender', title: 'Per chi è il profumo?', options: [
+    { label: 'Per lei', value: 'donna', image: 'rose' },
+    { label: 'Per lui', value: 'uomo', image: 'leather' },
+    { label: 'Non importa', value: 'unisex', image: 'amber' }
+  ] },
+  { key: 'taste', title: 'Che cosa ti attira?', options: [
+    { label: 'Legni e oud', value: 'legni', image: 'oud' },
+    { label: 'Dolce', value: 'dolci', image: 'vanilla' },
+    { label: 'Fiori', value: 'fiori', image: 'jasmine' },
+    { label: 'Frutta e agrumi', value: 'freschi', image: 'bergamot' },
+    { label: 'Spezie', value: 'spezie', image: 'cinnamon' }
+  ] },
+  { key: 'intensity', title: 'Quanto si deve sentire?', options: [
+    { label: 'Poco, solo da vicino', value: 'Morbido', image: 'cotton' },
+    { label: 'Il giusto', value: 'Intenso', image: 'sandalwood' },
+    { label: 'Molto', value: 'Molto intenso', image: 'incense' }
+  ] },
+  { key: 'moment', title: 'Quando lo metterai?', options: [
+    { label: 'Di giorno', value: 'giorno', image: 'orange-blossom' },
+    { label: 'Di sera', value: 'sera', image: 'saffron' },
+    { label: 'Sempre', value: 'sempre', image: 'tonka' }
+  ] }
+];
 
 export function FragranceFinderQuiz({ products }: { products: Product[] }) {
-  const [answers, setAnswers] = useState<Answers>({});
-  const answeredCount = Object.values(answers).filter(Boolean).length;
-  const answered = answeredCount > 0;
+  const [answers, setAnswers] = useState<QuizAnswers>({});
+  const [step, setStep] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
+  const moved = useRef(false);
+  const question = questions[step];
+  const results = useMemo(() => (question ? [] : matchQuiz(products, answers)), [question, products, answers]);
 
-  const wearable = useMemo(
-    () => products.filter((p) => p.stock > 0 && !p.categories.includes('casa') && !p.categories.includes('set-regalo')),
-    [products]
-  );
-
-  const results = useMemo(() => {
-    if (!answered) {
-      return wearable
-        .filter((p) => p.tags.includes('bestseller') || p.tags.includes('nuovo'))
-        .slice(0, 3)
-        .map((product) => ({ product, affinity: null as number | null }));
-    }
-    return wearable
-      .map((p) => {
-        let score = 0;
-        let max = 0;
-        if (answers.gender) {
-          max += 3;
-          if (answers.gender === 'unisex') score += p.categories.includes('unisex') ? 3 : 1.5;
-          else score += p.categories.includes(answers.gender) ? 3 : p.gender === 'unisex' ? 1.5 : 0;
-        }
-        if (answers.family) {
-          max += 3;
-          if (answers.family === 'oud') score += p.categories.includes('oud') ? 3 : 0;
-          else if (answers.family === 'gourmand') score += p.categories.includes('gourmand') ? 3 : 0;
-          else score += !p.categories.includes('oud') && !p.categories.includes('gourmand') ? 3 : 0;
-        }
-        if (answers.intensity) {
-          max += 2;
-          const diff = Math.abs((INTENSITY_RANK[answers.intensity] ?? 2) - (INTENSITY_RANK[p.intensity] ?? 2));
-          score += diff === 0 ? 2 : diff === 1 ? 1 : 0;
-        }
-        if (answers.occasion) {
-          max += 1.5;
-          score += occasionScore(p, answers.occasion);
-        }
-        const affinity = max > 0 ? Math.round((score / max) * 100) : 0;
-        const tieBonus = (p.tags.includes('bestseller') ? 0.3 : 0) + (p.stock > 0 ? 0.1 : 0);
-        return { product: p, affinity, rank: score + tieBonus };
-      })
-      .sort((a, b) => b.rank - a.rank)
-      .slice(0, 3)
-      .map(({ product, affinity }) => ({ product, affinity }));
-  }, [answers, answered, wearable]);
-
-  const profileSubtitle = useMemo(() => {
-    if (!answered) return '';
-    const parts: string[] = [];
-    if (answers.family) parts.push(FAMILY_LABEL[answers.family].toLowerCase());
-    if (answers.intensity) parts.push(INTENSITY_LABEL[answers.intensity]);
-    if (answers.occasion) parts.push(OCCASION_LABEL[answers.occasion]);
-    const who = answers.gender === 'uomo' ? 'per lui' : answers.gender === 'donna' ? 'per lei' : answers.gender === 'unisex' ? 'unisex' : '';
-    if (who) parts.unshift(who);
-    return parts.join(' · ');
-  }, [answers, answered]);
+  // Il pulsante appena premuto sparisce: senza questo la tastiera ripartirebbe dall'inizio della pagina.
+  useEffect(() => { if (moved.current) panel.current?.focus({ preventScroll: true }); }, [step]);
+  const go = (next: number) => { moved.current = true; setStep(next); };
 
   return (
-    <section className="bg-mist py-12 sm:py-14">
-      <div className="container">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <p className="flex items-center gap-2 text-sm font-semibold uppercase tracking-widest text-oud">
-              <Sparkles size={18} /> Una guida alla scelta
-            </p>
-            <h2 className="mt-3 font-serif text-3xl sm:text-4xl">Trova un profumo che ti piace</h2>
+    <section className="day" aria-labelledby="guida-titolo">
+      <div className="container grid gap-10 py-16 lg:min-h-[600px] lg:grid-cols-[.72fr_1.28fr] lg:gap-16 lg:py-24">
+        <div>
+          <h2 id="guida-titolo" className="font-serif text-4xl leading-[1.05] sm:text-6xl">Non sai quale scegliere?</h2>
+          <p className="mt-5 max-w-sm leading-7 text-soft">Quattro domande e ti proponiamo tre profumi, spiegandoti perché.</p>
+          <div className="mt-8 flex gap-2" aria-hidden="true">
+            {questions.map((entry, index) => <span key={entry.key} className={`h-0.5 w-10 rounded transition-colors duration-500 ${index < step || (index === step) ? 'bg-oud' : 'bg-ink/20'}`} />)}
           </div>
-          {answered ? (
-            <button
-              onClick={() => setAnswers({})}
-              className="btn btn-outline self-start sm:self-auto"
-            >
-              <RotateCcw size={15} /> Ricomincia
-            </button>
-          ) : null}
+          <div className="mt-4 flex min-h-11 flex-wrap items-center gap-4 text-sm">
+            {question ? <p className="text-soft">Domanda {step + 1} di {questions.length}</p> : null}
+            {step > 0 && question ? <button type="button" className="btn btn-ghost !px-0" onClick={() => go(step - 1)}><ArrowLeft size={16} aria-hidden="true" /> Torna indietro</button> : null}
+            {question ? null : <button type="button" className="btn btn-outline" onClick={() => { setAnswers({}); go(0); }}><RotateCcw size={16} aria-hidden="true" /> Ricomincia</button>}
+          </div>
         </div>
 
-        <div className="mt-8 grid gap-8 lg:grid-cols-[0.82fr_1.18fr] lg:gap-10">
-          <div className="surface p-5 sm:p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-widest text-ink/45">Le tue preferenze</p>
-              <span className="text-xs font-semibold text-oud">{answeredCount}/4</span>
-            </div>
-            <div className="mb-5 h-1.5 overflow-hidden rounded-full bg-ink/8">
-              <div className="h-full rounded-full bg-oud transition-all duration-500" style={{ width: `${(answeredCount / 4) * 100}%` }} />
-            </div>
-            <div className="grid gap-5">
-              {questions.map((question) => (
-                <div key={question.key}>
-                  <p className="text-sm font-semibold">{question.label}</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {question.options.map((option) => (
-                      <button
-                        aria-pressed={answers[question.key as keyof Answers] === option.value}
-                        key={option.value}
-                        className="chip"
-                        onClick={() => setAnswers((current) => ({ ...current, [question.key]: option.value }))}
-                      >
-                        {option.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            {answered ? (
-              <div className="mb-5 flex items-start gap-3 surface p-4 sm:p-5">
-                <span className="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-oud/10 text-oud"><Wand2 size={18} /></span>
-                <div>
-                  <p className="font-serif text-xl text-ink sm:text-2xl">I profumi da considerare</p>
-                  <p className="mt-1 text-sm leading-6 text-ink/65">{profileSubtitle}</p>
-                </div>
-              </div>
-            ) : (
-              <p className="mb-5 text-sm leading-6 text-ink/60">
-                Quattro domande per orientarti tra i profumi. Le proposte si aggiornano a ogni risposta.
-              </p>
-            )}
-
-            {results.length ? (
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-                {results.map(({ product, affinity }, index) => (
-                  <div key={product.id} className="relative flex flex-col">
-                    {affinity !== null ? (
-                      <span
-                        className={`absolute -top-2 left-1/2 z-10 -translate-x-1/2 rounded-full px-3 py-1 text-xs font-bold shadow-sm ${
-                          index === 0 ? 'bg-oud text-white' : 'bg-cream text-oud ring-1 ring-oud/25'
-                        }`}
-                      >
-                        {index === 0 ? 'Da provare' : 'Un’alternativa'}
-                      </span>
-                    ) : null}
-                    <div className={`grid flex-1 ${affinity !== null ? 'pt-2' : ''}`}>
-                      <ProductCard product={product} />
-                    </div>
-                  </div>
+        <div ref={panel} tabIndex={-1} className="outline-none lg:pt-1">
+          {question ? (
+            <fieldset key={question.key} className="step-in">
+              <legend className="font-serif text-3xl leading-tight sm:text-5xl">{question.title}</legend>
+              <div className="mt-7 grid gap-3 sm:grid-cols-2">
+                {question.options.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    aria-pressed={answers[question.key] === option.value}
+                    className="quiz-option focus-ring"
+                    onClick={() => { setAnswers((current) => ({ ...current, [question.key]: option.value })); go(step + 1); }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={ingredientSrc(option.image)} alt="" width={320} height={320} loading="lazy" />{option.label}
+                  </button>
                 ))}
               </div>
-            ) : (
-              <div className="surface p-8 text-center text-sm text-ink/60">
-                Nessun profumo da suggerire al momento. Prova il catalogo o chiedici un consiglio.
-              </div>
-            )}
-          </div>
+            </fieldset>
+          ) : <Results results={results} />}
         </div>
       </div>
     </section>
+  );
+}
+
+function Results({ results: [best, ...others] }: { results: QuizMatch[] }) {
+  const addItem = useCartStore((state) => state.addItem);
+  if (!best) return <p className="surface p-8 leading-7">In questo momento non abbiamo un profumo disponibile da proporti. Dai un’occhiata al catalogo.</p>;
+  const { product, reasons } = best;
+  return (
+    <div className="step-in grid gap-5 md:grid-cols-[1.25fr_1fr]">
+      <article className="night grid overflow-hidden rounded-[22px] sm:grid-cols-[.9fr_1fr] md:grid-cols-1">
+        <Link href={`/products/${product.slug}`} className="focus-ring relative block aspect-square bg-panel sm:aspect-auto md:aspect-square"><Image src={product.image} alt={product.name} fill sizes="(min-width:768px) 420px, 100vw" className="object-cover" /></Link>
+        <div className="p-6">
+          <p className="text-sm text-accent">Il più adatto a te</p>
+          <h3 className="mt-1 font-serif text-4xl leading-none"><Link href={`/products/${product.slug}`} className="focus-ring">{product.name}</Link></h3>
+          <ul className="mt-4 grid gap-1.5 text-soft">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
+          <button type="button" className="btn btn-gold mt-5" onClick={() => addItem(product.id, product)}><ShoppingBag size={18} aria-hidden="true" /> {formatPrice(product.price)}, aggiungi</button>
+        </div>
+      </article>
+      {others.length ? (
+        <div>
+          <p className="font-serif text-2xl">Oppure</p>
+          <ul className="mt-2">
+            {others.map(({ product: other, reasons: why }) => (
+              <li key={other.id} className="border-t border-line last:border-b">
+                <Link href={`/products/${other.slug}`} className="focus-ring group flex gap-4 py-4">
+                  <span className="relative h-28 w-24 shrink-0 overflow-hidden rounded-2xl bg-night"><Image src={other.image} alt="" fill sizes="96px" className="object-cover" /></span>
+                  <span><span className="block font-serif text-2xl leading-tight transition-colors group-hover:text-accent">{other.name}</span><span className="mt-1 block text-sm leading-6 text-soft">{why.find((reason) => reason.startsWith('Ha note')) ?? why[0] ?? other.brand}</span><span className="mt-1 block font-semibold">{formatPrice(other.price)}</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </div>
   );
 }

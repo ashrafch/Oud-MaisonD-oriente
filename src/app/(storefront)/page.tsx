@@ -1,86 +1,89 @@
 import Image from 'next/image';
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, ArrowUpRight, MessageCircle, ShieldCheck, Truck } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight, MapPin } from 'lucide-react';
 import { BundleBuilder } from '@/components/storefront/bundle-builder';
 import { FragranceFinderQuiz } from '@/components/storefront/fragrance-finder-quiz';
 import { RecentlyViewedProducts } from '@/components/storefront/recently-viewed';
 import { BoutiqueMotion } from '@/components/storefront/boutique-motion';
 import { HeroScentStage } from '@/components/storefront/hero-scent-stage';
+import { NoteExplorer, type ExplorerNote } from '@/components/storefront/note-explorer';
+import { Worlds } from '@/components/storefront/worlds';
 import { Button } from '@/components/ui/button';
 import { ProductCard } from '@/components/product/product-card';
+import { boutique } from '@/data/boutique';
+import { brandsByCount } from '@/lib/catalog/filters';
+import { availableNotes } from '@/lib/scent/families';
 import { selectHeroScents } from '@/lib/scent/hero';
-import { ingredientSrc, type IngredientId } from '@/lib/scent/ingredients';
 import { getSupabaseCategories, getSupabaseProducts } from '@/lib/supabase/catalog';
+import type { Product } from '@/types/catalog';
 
-const categoryNotes: Record<string, IngredientId> = { uomo: 'leather', donna: 'rose', unisex: 'amber', oud: 'oud', gourmand: 'praline', 'set-regalo': 'orchid', casa: 'incense' };
+const favour = (product: Product) => (product.tags.includes('bestseller') ? 2 : 0) + (product.tags.includes('nuovo') ? 1 : 0);
 
-const benefits = [
-  { icon: Truck, label: 'A casa o in boutique', detail: 'Spedizione e ritiro a Bologna' },
-  { icon: ShieldCheck, label: 'Pagamenti con carta', detail: 'Gestiti tramite Stripe' },
-  { icon: MessageCircle, label: 'Un consiglio prima di scegliere', detail: 'Scrivici o passa in negozio' }
-];
+function explorerNotes(products: Product[]): ExplorerNote[] {
+  const shown = new Map<string, number>();
+  return availableNotes(products.filter((product) => product.stock > 0)).slice(0, 12).map(({ family, products: found }) => {
+    // Lo stesso profumo ha molte note: chi è già comparso lascia il posto agli altri.
+    const picks = [...found].sort((a, b) => (shown.get(a.id) ?? 0) - (shown.get(b.id) ?? 0) || favour(b) - favour(a)).slice(0, 3);
+    picks.forEach(({ id }) => shown.set(id, (shown.get(id) ?? 0) + 1));
+    return {
+      id: family.id, label: family.label, arabic: family.arabic, ingredient: family.ingredient,
+      count: products.filter((product) => [...product.notes.top, ...product.notes.heart, ...product.notes.base].some((note) => family.match.test(note))).length,
+      picks: picks.map(({ slug, name, image, price }) => ({ slug, name, image, price }))
+    };
+  });
+}
 
 export default async function HomePage() {
   const [categories, products] = await Promise.all([getSupabaseCategories(), getSupabaseProducts()]);
-  const featured = [...products].sort((a, b) => Number(b.tags.includes('bestseller')) - Number(a.tags.includes('bestseller'))).slice(0, 4);
-  const heroScents = selectHeroScents(products);
-  const brands = [...new Set(products.map(product => product.brand))].slice(0, 6);
+  const featured = products.filter((product) => product.stock > 0).sort((a, b) => favour(b) - favour(a)).slice(0, 8);
 
   return (
     <BoutiqueMotion>
       <section className="boutique-hero relative text-cream" aria-labelledby="boutique-heading">
-        <HeroScentStage scents={heroScents}>
+        <HeroScentStage scents={selectHeroScents(products)}>
           <div className="hero-copy flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h1 id="boutique-heading" className="font-serif text-[2.1rem] leading-none tracking-[-0.025em] sm:whitespace-nowrap sm:text-4xl">Profumi arabi. <em className="block font-normal text-saffron sm:inline">Trova il tuo.</em></h1>
+            <h1 id="boutique-heading" className="font-serif text-[2.1rem] leading-none sm:whitespace-nowrap sm:text-4xl">Profumi arabi. <em className="block text-saffron sm:inline">Trova il tuo.</em></h1>
             <div className="flex shrink-0 items-center gap-1 sm:gap-3">
               <Button href="/products" variant="gold" className="whitespace-nowrap">Scopri i profumi <ArrowUpRight size={18} aria-hidden="true" /></Button>
               <Link href="#scopri-la-tua-scia" className="focus-ring inline-flex min-h-11 items-center gap-2 whitespace-nowrap px-3 text-sm font-medium text-cream/85 transition hover:text-saffron">Aiutami a scegliere <ArrowDown size={16} aria-hidden="true" /></Link>
             </div>
           </div>
         </HeroScentStage>
-        <div className="relative border-t border-cream/10">
-          <div className="container flex flex-wrap items-center justify-center gap-x-8 gap-y-3 py-5 text-[10px] uppercase tracking-[0.22em] text-cream/45 sm:justify-between">
-            <span className="text-saffron/80">I nostri marchi</span>
-            {brands.map(brand => <span key={brand}>{brand}</span>)}
+      </section>
+
+      <div className="night">
+        <nav aria-label="Marchi" className="border-b border-line">
+          <ul className="container flex gap-x-8 overflow-x-auto py-3 [scrollbar-width:none] lg:justify-between">
+            {brandsByCount(products).slice(0, 8).map(({ name }) => <li key={name}><Link href={`/products?marchio=${encodeURIComponent(name)}`} className="focus-ring inline-flex min-h-11 items-center whitespace-nowrap font-serif text-xl text-soft transition-colors hover:text-accent">{name}</Link></li>)}
+          </ul>
+        </nav>
+
+        <section id="selezione" className="container scroll-mt-28 pb-10 pt-16 lg:pt-24">
+          <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3" data-reveal>
+            <h2 className="font-serif text-4xl leading-[1.05] sm:text-6xl">La selezione OUDÉ</h2>
+            <Link href="/products" className="boutique-text-link">Tutti i {products.length} prodotti <ArrowRight size={17} aria-hidden="true" /></Link>
+          </div>
+          <div className="rail mt-7" role="group" aria-label="La selezione OUDÉ">{featured.map((product) => <ProductCard key={product.id} product={product} />)}</div>
+        </section>
+      </div>
+
+      <NoteExplorer notes={explorerNotes(products)} />
+      <div className="night"><Worlds categories={categories} products={products} /></div>
+      <div id="scopri-la-tua-scia" className="scroll-mt-16"><FragranceFinderQuiz products={products} /></div>
+      <BundleBuilder products={products} />
+
+      <section className="night relative isolate overflow-hidden" aria-labelledby="boutique-titolo">
+        <Image src="/scent/atmosphere/bakhoor.webp" alt="" fill sizes="100vw" className="-z-10 object-cover object-[78%_50%] opacity-55 sm:opacity-100" />
+        <div className="container flex min-h-[560px] flex-col justify-end py-16 lg:min-h-[700px] lg:justify-center" data-reveal>
+          <h2 id="boutique-titolo" className="max-w-2xl font-serif text-5xl leading-none sm:text-7xl">Certi profumi vanno provati sulla pelle.</h2>
+          <p className="mt-6 max-w-md text-lg leading-8 text-cream/85">Ti aspettiamo in boutique, in Via Farini 26/D a Bologna. Puoi anche ordinare qui e ritirare da noi, senza spese.</p>
+          <div className="mt-8 flex flex-wrap gap-3">
+            <a href={boutique.mapsUrl} target="_blank" rel="noreferrer" className="btn btn-gold"><MapPin size={18} aria-hidden="true" /> Come arrivare</a>
+            <Button href="/about" variant="secondary">Conosci la boutique</Button>
           </div>
         </div>
       </section>
-
-      <section className="container grid gap-5 py-8 sm:grid-cols-3 sm:py-10" aria-label="La tua esperienza in boutique">
-        {benefits.map(({ icon: Icon, label, detail }) => <div key={label} className="flex items-center gap-4 py-2" data-reveal><Icon size={24} strokeWidth={1.3} className="shrink-0 text-oud" aria-hidden="true" /><div><p className="text-sm font-medium">{label}</p><p className="mt-1 text-xs text-ink/55">{detail}</p></div></div>)}
-      </section>
-
-      <section id="selezione" className="container scroll-mt-28 py-10 sm:py-14">
-        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end" data-reveal>
-          <div><p className="boutique-eyebrow">Dal catalogo</p><h2 className="mt-3 font-serif text-4xl leading-tight sm:text-5xl">La selezione OUDÉ</h2></div>
-          <Link href="/products" className="boutique-text-link">Tutte le fragranze <ArrowRight size={17} aria-hidden="true" /></Link>
-        </div>
-        <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">{featured.map(product => <div key={product.id} data-reveal><ProductCard product={product} /></div>)}</div>
-      </section>
-
-      <section className="container py-12 sm:py-16" aria-labelledby="universi-heading">
-        <div className="mb-8 flex items-end justify-between gap-5" data-reveal><div><p className="boutique-eyebrow">Esplora il catalogo</p><h2 id="universi-heading" className="mt-3 font-serif text-4xl sm:text-5xl">Da dove vuoi iniziare?</h2></div><span className="hidden font-serif text-5xl italic text-oud/20 sm:block" aria-hidden="true">O.</span></div>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((category, index) => <Link key={category.slug} href={`/categories/${category.slug}`} className={`universe-card focus-ring group ${index === 0 ? 'universe-card-featured' : ''}`} data-reveal>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={ingredientSrc(categoryNotes[category.slug] ?? 'amber')} alt="" width={320} height={320} loading="lazy" className="universe-card-note" /><div className="relative flex justify-end"><ArrowUpRight size={20} strokeWidth={1.25} className="transition-transform duration-300 group-hover:-translate-y-1 group-hover:translate-x-1" aria-hidden="true" /></div><div className="relative mt-8 max-w-[62%]"><h3 className="font-serif text-3xl">{category.name}</h3><p className="mt-2 text-sm leading-6 opacity-65">{category.description}</p></div><span className="relative mt-6 block text-sm font-semibold">Scopri i prodotti</span></Link>)}
-        </div>
-      </section>
-
-      <section className="my-6 overflow-hidden bg-mist" aria-labelledby="rituale-heading">
-        <div className="container grid gap-8 py-14 sm:py-20 lg:grid-cols-[.9fr_1fr] lg:gap-20">
-          <div className="relative min-h-80 overflow-hidden rounded-[24px] sm:min-h-[440px]" data-reveal><Image src="/brand/botanical-identity.jpg" alt="Botanica e dettagli dell'identità OUDÉ Maison D'Oriente" fill sizes="(min-width:1024px) 40vw, 100vw" className="object-cover" /></div>
-          <div className="self-center" data-reveal><p className="boutique-eyebrow">La boutique a Bologna</p><h2 id="rituale-heading" className="mt-4 max-w-lg font-serif text-4xl leading-[1.05] sm:text-6xl">Il profumo,<br /><em className="font-normal text-oud">anche dal vivo.</em></h2><p className="mt-6 max-w-lg text-base leading-8 text-ink/65">Vuoi provare una fragranza prima di sceglierla? Ti aspettiamo in Via Farini 26/D a Bologna.</p><Link href="/about" className="boutique-text-link mt-8">Conosci la boutique <ArrowRight size={17} aria-hidden="true" /></Link></div>
-        </div>
-      </section>
-
-      <div id="scopri-la-tua-scia" className="scroll-mt-24" data-reveal><FragranceFinderQuiz products={products} /></div>
-      <div data-reveal><BundleBuilder products={products} /></div>
       <RecentlyViewedProducts />
-
-      <section className="container py-12 sm:py-20" data-reveal>
-        <div className="boutique-concierge flex flex-col gap-8 px-6 py-10 sm:px-12 lg:flex-row lg:items-center lg:justify-between"><div><p className="boutique-eyebrow">Un consiglio dalla boutique</p><h2 className="mt-3 font-serif text-4xl sm:text-5xl">Cerchi un profumo<br />o un regalo?</h2><p className="mt-4 max-w-xl text-sm leading-7 text-ink/60">Dicci quali note ti piacciono e quanto vuoi spendere. Ti aiutiamo a scegliere.</p></div><Button href="/contact" className="shrink-0">Contattaci <MessageCircle size={18} aria-hidden="true" /></Button></div>
-      </section>
     </BoutiqueMotion>
   );
 }

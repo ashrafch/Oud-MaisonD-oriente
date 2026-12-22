@@ -3,8 +3,9 @@
 import Image from 'next/image';
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Copy, Eye, EyeOff, ImagePlus, Plus, Search, Trash2 } from 'lucide-react';
+import { Check, Copy, Download, Eye, EyeOff, ImagePlus, ListChecks, Percent, Plus, Search, Trash2 } from 'lucide-react';
 import { AdminModal } from '@/components/admin/admin-modal';
+import { downloadCsv } from '@/lib/admin/csv';
 import { categories as baseCategories } from '@/data/catalog';
 import { formatPrice, useCartStore } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
@@ -52,6 +53,8 @@ export function ProductManager() {
   const [filter, setFilter] = useState<Filter>('all');
   const [copyOf, setCopyOf] = useState<Product>();
   const [isBusy, setIsBusy] = useState(false);
+  const [selected, setSelected] = useState<string[] | null>(null);
+  const [percent, setPercent] = useState('20');
 
   const editId = params.get('modifica');
   const isNew = params.get('nuovo') === '1';
@@ -65,6 +68,16 @@ export function ProductManager() {
       .then(async (response) => { if (response.ok) setCategories(((await response.json()) as { categories: CategoryOption[] }).categories); })
       .catch(() => undefined);
   }, []);
+
+  const pick = (id: string) => setSelected((current) => (current ?? []).includes(id) ? (current ?? []).filter((entry) => entry !== id) : [...(current ?? []), id]);
+  const changeSelected = async (change: { visible: boolean } | { discount: number }, done: string) => {
+    if (selected?.length && await send('PATCH', { productIds: selected, ...change }, done)) setSelected(null);
+  };
+  const discount = Math.round(toNumber(percent));
+  const exportAll = () => downloadCsv('prodotti-oude', [
+    ['Nome', 'Marchio', 'Prezzo', 'Prezzo prima', 'Pezzi', 'Nel negozio', 'Categorie', 'Intensità', 'Durata', 'Note di testa', 'Note di cuore', 'Note di fondo'],
+    ...products.map((product) => [product.name, product.brand, product.price, product.compareAtPrice, product.stock, isHidden(product) ? 'No' : 'Sì', product.categories.join(', '), product.intensity, product.duration, product.notes.top.join(', '), product.notes.heart.join(', '), product.notes.base.join(', ')])
+  ]);
 
   const open = (query: string) => router.push(`/admin/products${query}`, { scroll: false });
   const close = () => { setCopyOf(undefined); open(''); };
@@ -88,6 +101,8 @@ export function ProductManager() {
   return (
     <section>
       <AdminHeading title="Prodotti" detail="Tocca un prodotto per modificarlo. Quelli nascosti restano qui ma non si vedono nel negozio.">
+        <button type="button" className="btn btn-outline" disabled={!products.length} onClick={exportAll}><Download size={17} /> Scarica per Excel</button>
+        <button type="button" className="btn btn-outline" aria-pressed={selected !== null} disabled={!products.length} onClick={() => setSelected(selected ? null : [])}><ListChecks size={17} /> {selected ? 'Annulla' : 'Seleziona'}</button>
         <button type="button" className="btn btn-primary" onClick={() => open('?nuovo=1')}><Plus size={17} /> Nuovo prodotto</button>
       </AdminHeading>
       <label className="relative mt-6 block max-w-md">
@@ -106,20 +121,34 @@ export function ProductManager() {
 
       <ul className="mt-5 grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
         {visible.map((product) => (
-          <li key={product.id} className="surface relative flex items-center gap-4 p-3 transition-shadow hover:shadow-soft">
+          <li key={product.id} className={`surface relative flex items-center gap-4 p-3 transition-shadow hover:shadow-soft ${selected?.includes(product.id) ? '!border-oud ring-1 ring-oud' : ''}`}>
             <span className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-xl bg-mist ${isHidden(product) ? 'opacity-50' : ''}`}><Image src={product.image} alt="" fill sizes="80px" className="object-cover" /></span>
             <div className="min-w-0 flex-1">
-              <h2 className="font-semibold leading-tight"><button type="button" className="text-left after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-saffron" onClick={() => open(`?modifica=${product.id}`)}>{product.name}</button></h2>
+              <h2 className="font-semibold leading-tight"><button type="button" className="text-left after:absolute after:inset-0 after:rounded-[20px] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-saffron" aria-pressed={selected ? selected.includes(product.id) : undefined} onClick={() => (selected ? pick(product.id) : open(`?modifica=${product.id}`))}>{product.name}</button></h2>
               <p className="mt-0.5 text-sm text-ink/70">{product.brand}</p>
-              <p className="mt-1 text-sm"><strong>{formatPrice(product.price)}</strong> · <span className={product.stock <= LOW_STOCK ? 'font-semibold text-oud' : ''}>{product.stock <= 0 ? 'Esaurito' : product.stock === 1 ? '1 pezzo' : `${product.stock} pezzi`}</span>{isHidden(product) ? ' · Nascosto' : ''}</p>
+              <p className="mt-1 text-sm"><strong>{formatPrice(product.price)}</strong>{product.compareAtPrice && product.compareAtPrice > product.price ? <s className="ml-1.5 text-ink/60"><span className="sr-only">prima </span>{formatPrice(product.compareAtPrice)}</s> : null} · <span className={product.stock <= LOW_STOCK ? 'font-semibold text-oud' : ''}>{product.stock <= 0 ? 'Esaurito' : product.stock === 1 ? '1 pezzo' : `${product.stock} pezzi`}</span>{isHidden(product) ? ' · Nascosto' : ''}</p>
             </div>
-            <button type="button" className="icon-btn relative z-[1]" disabled={isBusy} title={isHidden(product) ? 'Mostra nel negozio' : 'Nascondi dal negozio'} aria-label={`${isHidden(product) ? 'Mostra' : 'Nascondi'} ${product.name}`} onClick={() => void send('PATCH', { productId: product.id, visible: isHidden(product) }, isHidden(product) ? 'Ora è nel negozio' : 'Nascosto dal negozio')}>
+            {selected ? <span aria-hidden="true" className={`mr-2 grid h-7 w-7 shrink-0 place-items-center rounded-full border ${selected.includes(product.id) ? 'border-oud bg-oud text-cream' : 'border-ink/30'}`}>{selected.includes(product.id) ? <Check size={16} /> : null}</span> : <button type="button" className="icon-btn relative z-[1]" disabled={isBusy} title={isHidden(product) ? 'Mostra nel negozio' : 'Nascondi dal negozio'} aria-label={`${isHidden(product) ? 'Mostra' : 'Nascondi'} ${product.name}`} onClick={() => void send('PATCH', { productId: product.id, visible: isHidden(product) }, isHidden(product) ? 'Ora è nel negozio' : 'Nascosto dal negozio')}>
               {isHidden(product) ? <EyeOff size={18} /> : <Eye size={18} />}
-            </button>
+            </button>}
           </li>
         ))}
       </ul>
       {!isLoading && !error && !visible.length ? <EmptyState title="Nessun prodotto qui" detail="Cambia filtro o cerca un altro nome." /> : null}
+
+      {selected ? (
+        <div role="region" aria-label="Azioni sui prodotti scelti" className="surface sticky bottom-4 z-20 mt-6 flex flex-wrap items-center gap-3 p-4 shadow-soft">
+          <p className="mr-auto font-semibold" role="status">{selected.length ? `${selected.length} ${selected.length === 1 ? 'prodotto scelto' : 'prodotti scelti'}` : 'Tocca i prodotti da cambiare'}</p>
+          <button type="button" className="btn btn-ghost !px-2 underline underline-offset-4" onClick={() => setSelected(visible.map((product) => product.id))}>Tutti i {visible.length} in elenco</button>
+          <button type="button" className="btn btn-outline" disabled={isBusy || !selected.length} onClick={() => void changeSelected({ visible: true }, 'Ora sono nel negozio')}><Eye size={16} /> Mostra</button>
+          <button type="button" className="btn btn-outline" disabled={isBusy || !selected.length} onClick={() => void changeSelected({ visible: false }, 'Nascosti dal negozio')}><EyeOff size={16} /> Nascondi</button>
+          <span className="flex items-center gap-2">
+            <label className="relative"><span className="sr-only">Percentuale di sconto</span><input className="field w-20 !pr-8 text-right" inputMode="numeric" value={percent} onChange={(event) => setPercent(event.target.value)} /><Percent size={14} aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink/60" /></label>
+            <button type="button" className="btn btn-primary" disabled={isBusy || !selected.length || !(discount >= 1 && discount <= 80)} onClick={() => { if (window.confirm(`Scontare del ${discount}% ${selected.length} prodotti? Il prezzo pieno resta visibile barrato.`)) void changeSelected({ discount }, `Sconto del ${discount}% applicato`); }}>Sconta</button>
+            <button type="button" className="btn btn-outline" disabled={isBusy || !selected.length} onClick={() => void changeSelected({ discount: 0 }, 'Tornati al prezzo pieno')}>Togli sconto</button>
+          </span>
+        </div>
+      ) : null}
 
       <AdminModal isOpen={isNew || Boolean(edited)} title={edited ? edited.name : 'Nuovo prodotto'} size="xl" onClose={close}>
         {isNew || edited ? (
