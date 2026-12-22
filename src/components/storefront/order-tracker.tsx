@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { CircleX, Clock3, MapPin, RotateCcw } from 'lucide-react';
 import { OrderProgress } from '@/components/orders/order-progress';
 import { boutique, whatsappUrl } from '@/data/boutique';
@@ -75,7 +76,7 @@ export function OrderTracker({ initialCode = '' }: { initialCode?: string }) {
         <ul className="mt-3 divide-y divide-ink/10">{order.items.map((item) => <li key={item.name} className="flex justify-between gap-3 py-2.5 text-sm"><span>{item.name}</span><span className="text-ink/70">× {item.quantity}</span></li>)}</ul>
         <p className="flex justify-between border-t border-ink/10 pt-3 font-bold"><span>Totale</span><span>{formatPrice(order.total)}</span></p>
         <div className="mt-5 grid gap-2">
-          {help ? <a href={help} target="_blank" rel="noreferrer" className="btn btn-outline">Scrivici per questo ordine</a> : <a href="/contact" className="btn btn-outline">Contatta la boutique</a>}
+          {help ? <a href={help} target="_blank" rel="noreferrer" className="btn btn-outline">Scrivici per questo ordine</a> : <Link href="/contact" className="btn btn-outline">Contatta la boutique</Link>}
           <button type="button" className="btn btn-ghost" onClick={() => setOrder(undefined)}><RotateCcw size={16} aria-hidden="true" /> Cerca un altro ordine</button>
         </div>
       </section>
