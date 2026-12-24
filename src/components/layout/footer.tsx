@@ -60,7 +60,7 @@ export function Footer({ categories }: { categories: Category[] }) {
       <div className="container">
         <div className="footer-sign"><span aria-hidden="true" className="wordmark w-[104px] text-cream/90" /></div>
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 pb-5 text-sm text-soft">
-          <p>{fiscalData ?? 'OUDÉ Maison D’Oriente'}</p>
+          <p>{fiscalData || 'OUDÉ Maison D’Oriente'}</p>
           <Link href="/admin" className="focus-ring inline-flex min-h-11 items-center hover:text-accent">Area riservata</Link>
         </div>
       </div>

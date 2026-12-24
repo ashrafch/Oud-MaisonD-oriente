@@ -19,7 +19,7 @@ Ultimo aggiornamento: 24/12/2026
 - [x] Carrello e checkout: "Acquista ora" rispetta la quantità, i dati restano tornando da Stripe, avviso con correzione se le scorte sono scese, codice sconto scaduto segnalato, conferma che svuota il carrello una volta sola.
 - [ ] Ricaricare dal pannello le foto di Hilm e Sherif senza bande bianche ai lati (per ora le ritaglia `globals.css`).
 - [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
-- [ ] Impostare `NEXT_PUBLIC_BUSINESS_FISCAL_DATA` (ragione sociale e partita IVA): finché manca, il footer non le mostra.
+- [ ] Impostare `NEXT_PUBLIC_BUSINESS_FISCAL_DATA` (ragione sociale e partita IVA): su Vercel esiste ma è vuota, e finché lo è il footer non le mostra.
 
 ## Negozio e pannello più semplici — 19/12/2026, pubblicato in Production
 
@@ -36,7 +36,8 @@ Ultimo aggiornamento: 24/12/2026
 - [x] Comandi della hero centrati sotto il flacone: pubblicato.
 - [ ] Provare il sito su un telefono reale.
 - [ ] Provare in Preview un pagamento Stripe di test e le email Resend: in locale sono stati esclusi.
-- [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER` e `NEXT_PUBLIC_CONTACT_EMAIL`: finché mancano, WhatsApp ed email non compaiono.
+- [x] `NEXT_PUBLIC_CONTACT_EMAIL` è impostata: l'indirizzo compare nel footer e nei contatti.
+- [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER`: finché manca, WhatsApp non compare.
 - [ ] Decidere se collegare al negozio Collezioni e Pagine: oggi sono bozze interne.
 
 ## Esperienza cinematografica (18/12/2026, branch `feat/hero-cinematic`)
