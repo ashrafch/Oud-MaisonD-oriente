@@ -13,6 +13,7 @@ export type LegalPageContent = {
 };
 
 const pages = [
+  { href: '/track', label: 'Segui il tuo ordine' },
   { href: '/faq', label: 'Domande frequenti' },
   { href: '/shipping', label: 'Spedizioni' },
   { href: '/returns', label: 'Resi e rimborsi' },
@@ -24,7 +25,7 @@ const pages = [
 export function InfoLayout({ current, title, intro, children }: { current: string; title: string; intro: string; children: React.ReactNode }) {
   return (
     <div className="day">
-      <div className="container grid gap-12 pb-20 pt-8 sm:pt-14 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-20">
+      <div className="container grid gap-12 pb-16 pt-8 sm:pt-14 lg:pb-24 lg:grid-cols-[minmax(0,1fr)_220px] lg:gap-20">
         <article className="max-w-3xl">
           <h1 className="font-serif text-5xl leading-none sm:text-7xl">{title}</h1>
           <p className="mt-6 text-lg leading-8 text-soft">{intro}</p>

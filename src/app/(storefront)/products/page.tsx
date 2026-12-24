@@ -9,7 +9,7 @@ export default async function ProductsPage() {
   const [products, categories] = await Promise.all([getSupabaseProducts(), getSupabaseCategories()]);
   return (
     <div className="night">
-    <section className="container min-h-[70vh] pb-20 pt-6 sm:pt-10">
+    <section className="container min-h-[70vh] pb-16 pt-8 sm:pt-14 lg:pb-24">
       <ProductCatalogClient title="Tutti i profumi" initialProducts={products} initialCategories={categories} />
     </section>
     </div>

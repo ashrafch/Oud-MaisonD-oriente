@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation';
 import { SideSheet } from '@/components/ui/side-sheet';
 import { useCartStore } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
-import { CartLine, CouponField, FreeShippingBar, TotalsList, useCart } from './cart-summary';
+import { CartLine, CouponField, FreeShippingBar, StockNotice, TotalsList, useCart } from './cart-summary';
 
 export function CartDrawer({ initialProducts = [] }: { initialProducts?: Product[] }) {
   const isOpen = useCartStore((state) => state.isCartDrawerOpen);
@@ -25,6 +25,7 @@ export function CartDrawer({ initialProducts = [] }: { initialProducts?: Product
       onClose={close}
       footer={lines.length ? (
         <div className="grid gap-3">
+          <StockNotice lines={lines} />
           <FreeShippingBar totals={totals} threshold={shipping.freeThreshold} />
           <CouponField />
           <TotalsList totals={totals} />

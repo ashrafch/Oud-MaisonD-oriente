@@ -33,6 +33,12 @@ export function brandsByCount(products: Product[]): { name: string; count: numbe
   return [...counts].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'it'));
 }
 
+/** I profumi da mostrare per primi: disponibili, prima i più venduti e poi i nuovi arrivi. */
+export const favour = (product: Product) => (product.tags.includes('bestseller') ? 2 : 0) + (product.tags.includes('nuovo') ? 1 : 0);
+export function featuredProducts(products: Product[], limit: number): Product[] {
+  return products.filter((product) => product.stock > 0).sort((a, b) => favour(b) - favour(a)).slice(0, limit);
+}
+
 const plain = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, ' ');
 
 export function matchesSearch(product: Product, query: string): boolean {

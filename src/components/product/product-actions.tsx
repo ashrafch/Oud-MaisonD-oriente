@@ -6,12 +6,13 @@ import { Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { formatPrice, useCartStore } from '@/lib/cart/store';
 import type { Product } from '@/types/catalog';
 
-export function ProductActions({ product, compact = false }: { product: Product; compact?: boolean }) {
+export function ProductActions({ product, compact = false, onAdded }: { product: Product; compact?: boolean; onAdded?: () => void }) {
   const router = useRouter();
   const addItem = useCartStore((state) => state.addItem);
   const closeCartDrawer = useCartStore((state) => state.closeCartDrawer);
   const toggleWishlist = useCartStore((state) => state.toggleWishlist);
   const isWishlisted = useCartStore((state) => state.wishlist.includes(product.id));
+  const setCartQuantity = useCartStore((state) => state.setQuantity);
   const isInCart = useCartStore((state) => state.items.some((item) => item.productId === product.id));
   const [quantity, setQuantity] = useState(1);
   const [passed, setPassed] = useState(false);
@@ -27,7 +28,9 @@ export function ProductActions({ product, compact = false }: { product: Product;
   }, [compact]);
 
   const buyNow = () => {
-    if (!isInCart) addItem(product.id, product, quantity);
+    // Vale la quantità scelta qui, non quella di un'aggiunta precedente.
+    if (isInCart) setCartQuantity(product.id, quantity);
+    else addItem(product.id, product, quantity);
     closeCartDrawer();
     router.push('/checkout');
   };
@@ -41,7 +44,7 @@ export function ProductActions({ product, compact = false }: { product: Product;
             <span className="min-w-6 text-center font-semibold tabular-nums" aria-live="polite">{quantity}</span>
             <button type="button" className="icon-btn" aria-label="Aumenta" disabled={quantity >= Math.min(99, product.stock)} onClick={() => setQuantity(quantity + 1)}><Plus size={16} /></button>
           </div>
-          <button type="button" className={`btn flex-1 whitespace-nowrap !px-4 ${compact ? 'btn-primary' : 'btn-gold'}`} onClick={() => addItem(product.id, product, quantity)}><ShoppingBag size={18} aria-hidden="true" /> Aggiungi al carrello</button>
+          <button type="button" className={`btn flex-1 whitespace-nowrap !px-4 ${compact ? 'btn-primary' : 'btn-gold'}`} onClick={() => { addItem(product.id, product, quantity); onAdded?.(); }}><ShoppingBag size={18} aria-hidden="true" /> Aggiungi al carrello</button>
         </div>
       )}
       <div className="mt-3 flex gap-3">

@@ -45,7 +45,7 @@ export function OrderTracker({ initialCode = '' }: { initialCode?: string }) {
 
   if (!order) {
     return (
-      <form className="surface mt-8 grid max-w-xl gap-5 p-6 sm:p-8" onSubmit={(event) => void search(event)}>
+      <form className="surface mt-8 grid gap-5 p-6 sm:p-8" onSubmit={(event) => void search(event)}>
         <label className="grid gap-1.5 text-sm font-semibold">Codice ordine
           <input required className="field !text-base font-normal uppercase placeholder:normal-case" value={code} onChange={(event) => setCode(event.target.value)} placeholder="8 caratteri, per esempio 3F9A21BC" autoComplete="off" />
           <span className="font-normal text-ink/70">Lo trovi nell’email di conferma.</span>
@@ -62,7 +62,7 @@ export function OrderTracker({ initialCode = '' }: { initialCode?: string }) {
   const isClosed = order.stage === 'cancelled' || order.stage === 'refunded';
   const help = whatsappUrl(`Ciao! Vi scrivo per l’ordine ${order.code}.`);
   return (
-    <div className="mt-8 grid gap-6 lg:grid-cols-[1.5fr_1fr]" aria-live="polite">
+    <div className="mt-8 grid gap-5" aria-live="polite">
       <section className="surface p-6 sm:p-8">
         <p className="text-sm text-ink/70">Ordine {order.code} del {new Date(order.createdAt).toLocaleDateString('it-IT', { day: 'numeric', month: 'long' })}</p>
         <h2 className="mt-2 flex items-center gap-3 font-serif text-4xl">{isClosed ? <CircleX size={28} className="text-oud" aria-hidden="true" /> : order.stage === 'payment' ? <Clock3 size={28} className="text-saffron" aria-hidden="true" /> : null}{customerStageLabel(order.stage, order.delivery)}</h2>

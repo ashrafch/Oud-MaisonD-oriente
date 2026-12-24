@@ -8,7 +8,7 @@ export function RecommendedPairings({ product, products }: { product: Product; p
 
   return (
     <section className="border-t border-line" aria-labelledby="simili-titolo">
-      <div className="container py-14 lg:py-20">
+      <div className="container py-16 lg:py-24">
         <h2 id="simili-titolo" className="font-serif text-3xl leading-tight sm:text-5xl">Se ti piace {product.name}</h2>
         <div className="rail mt-6">
           {similar.map(({ product: item, shared }) => <ProductCard key={item.id} product={item} reason={shared.length ? `In comune: ${shared.slice(0, 3).join(', ').toLowerCase()}` : undefined} />)}

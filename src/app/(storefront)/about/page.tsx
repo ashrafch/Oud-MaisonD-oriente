@@ -25,29 +25,30 @@ export default async function AboutPage() {
 
   return (
     <div className="night overflow-hidden">
-      <section className="container relative isolate grid gap-10 pb-16 pt-8 lg:min-h-[680px] lg:grid-cols-[1.1fr_1fr] lg:items-center lg:pb-24">
-        <p aria-hidden="true" lang="ar" dir="rtl" className="arabic pointer-events-none absolute -left-10 top-0 -z-10 text-[42vw] leading-none text-[#4a170f] lg:text-[26rem]">عود</p>
-        <div>
+      <section className="relative isolate lg:flex lg:min-h-[740px] lg:items-center">
+        <div className="container pt-8 sm:pt-14 lg:pb-24">
+          <div className="lg:max-w-[620px]">
           <h1 className="font-serif text-6xl leading-[.95] sm:text-8xl">Una maison araba nel centro di Bologna</h1>
           <p className="mt-7 max-w-lg text-lg leading-8 text-soft">Oud, ambra, rosa, vaniglia, muschio. Da OUDÉ trovi {products.length} prodotti di {brands.length} marchi, scelti per far conoscere la profumeria d’Oriente anche a chi la incontra per la prima volta.</p>
           <div className="mt-8 flex flex-wrap gap-3">
             <a href={boutique.mapsUrl} target="_blank" rel="noreferrer" className="btn btn-gold"><MapPin size={18} aria-hidden="true" /> Via Farini 26/D</a>
             <Button href="/products" variant="secondary">Scopri i profumi</Button>
           </div>
+          </div>
         </div>
-        <div className="relative aspect-[4/5] overflow-hidden rounded-[24px] lg:aspect-[3/4]"><Image src="/scent/atmosphere/attar.webp" alt="Olio profumato, legno di oud, zafferano e una rosa" fill priority sizes="(min-width:1024px) 520px, 100vw" className="object-cover" /></div>
+        <div className="about-photo relative -z-10 aspect-[4/5] sm:aspect-[16/11] lg:absolute lg:inset-y-0 lg:right-0 lg:aspect-auto lg:w-[56%]"><Image src="/scent/atmosphere/attar.webp" alt="Olio profumato, legno di oud, zafferano e una rosa" fill priority sizes="(min-width:1024px) 56vw, 100vw" className="object-cover" /></div>
       </section>
 
-      <section className="day" aria-labelledby="visita-titolo">
+      <section aria-labelledby="visita-titolo">
         <div className="container py-16 lg:py-24">
           <h2 id="visita-titolo" className="max-w-2xl font-serif text-4xl leading-[1.05] sm:text-6xl">Perché passare a trovarci</h2>
-          <dl className="mt-10 grid gap-10 md:grid-cols-3">
+          <dl className="mt-8 grid gap-10 md:grid-cols-3">
             {reasons.map(({ title, body }) => <div key={title} className="border-t border-line pt-5"><dt className="font-serif text-3xl leading-tight">{title}</dt><dd className="mt-3 leading-7 text-soft">{body}</dd></div>)}
           </dl>
         </div>
       </section>
 
-      <section className="container py-16 lg:py-24" aria-labelledby="marchi-titolo">
+      <section className="container pb-16 lg:pb-24" aria-labelledby="marchi-titolo">
         <h2 id="marchi-titolo" className="font-serif text-4xl sm:text-6xl">I marchi in boutique</h2>
         <ul className="mt-8 flex flex-wrap gap-x-9 gap-y-1">
           {brands.map(({ name, count }) => <li key={name}><Link href={`/products?marchio=${encodeURIComponent(name)}`} className="focus-ring group inline-flex min-h-14 items-baseline gap-2 font-serif text-3xl transition-colors hover:text-accent sm:text-4xl">{name}<span className="font-sans text-sm text-soft">{count}</span></Link></li>)}

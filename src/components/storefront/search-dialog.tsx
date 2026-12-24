@@ -51,7 +51,7 @@ export function SearchDialog({ open, onClose }: { open: boolean; onClose: () => 
               {found.slice(0, SHOWN).map((product) => (
                 <li key={product.id} className="border-b border-line">
                   <Link href={`/products/${product.slug}`} onClick={onClose} className="focus-ring group flex items-center gap-4 py-3">
-                    <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-xl bg-panel"><Image src={product.image} alt="" fill sizes="64px" className="object-cover" /></span>
+                    <span className="relative h-20 w-16 shrink-0 overflow-hidden rounded-2xl bg-panel"><Image src={product.image} alt="" fill sizes="64px" className="object-cover" /></span>
                     <span className="min-w-0"><span className="block font-serif text-2xl leading-tight transition-colors group-hover:text-accent">{product.name}</span><span className="mt-1 block text-sm text-soft">{product.brand} · {product.stock > 0 ? formatPrice(product.price) : 'Esaurito'}</span></span>
                   </Link>
                 </li>

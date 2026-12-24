@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Minus, Plus, Trash2, X } from 'lucide-react';
@@ -25,6 +25,31 @@ export function useCart(initialProducts: Product[], delivery: DeliveryMethod = '
   return { items, lines, products, totals, coupons, couponCode, shipping };
 }
 
+type CartRow = { item: CartItem; product: Product };
+
+/** Le scorte possono scendere dopo l'aggiunta: si sistema con un tocco, prima che il pagamento venga rifiutato. */
+export function StockNotice({ lines, className = '' }: { lines: CartRow[]; className?: string }) {
+  const setQuantity = useCartStore((state) => state.setQuantity);
+  const short = lines.filter(({ item, product }) => item.quantity > product.stock);
+  if (!short.length) return null;
+  return (
+    <div role="status" className={`rounded-2xl border border-oud/30 bg-oud/5 p-4 text-sm ${className}`}>
+      <ul className="grid gap-1">{short.map(({ item, product }) => <li key={product.id}><strong>{product.name}</strong>: {product.stock > 0 ? `ne vuoi ${item.quantity}, ne ${product.stock === 1 ? 'resta 1' : `restano ${product.stock}`}` : 'nel frattempo è andato esaurito'}.</li>)}</ul>
+      <button type="button" className="mt-1 inline-flex min-h-11 items-center font-semibold text-oud underline underline-offset-4" onClick={() => short.forEach(({ product }) => setQuantity(product.id, product.stock))}>Aggiorna il carrello</button>
+    </div>
+  );
+}
+
+/** Finché il carrello salvato non è stato letto: stesso titolo e stesso ingombro, senza dire che è vuoto. */
+export function CartPlaceholder({ title }: { title: string }) {
+  return (
+    <section className="container min-h-[60vh] pb-16 pt-8 sm:pt-14 lg:pb-24" aria-busy="true">
+      <h1 className="font-serif text-5xl leading-none sm:text-7xl">{title}</h1>
+      <div aria-hidden="true" className="mt-8 grid gap-4 lg:max-w-[720px]">{[0, 1].map((row) => <div key={row} className="surface h-28 animate-pulse" />)}</div>
+    </section>
+  );
+}
+
 export function CartLine({ item, product, onNavigate }: { item: CartItem; product: Product; onNavigate?: () => void }) {
   const setQuantity = useCartStore((state) => state.setQuantity);
   const removeItem = useCartStore((state) => state.removeItem);
@@ -34,7 +59,12 @@ export function CartLine({ item, product, onNavigate }: { item: CartItem; produc
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">
           <div><Link href={`/products/${product.slug}`} onClick={onNavigate} className="focus-ring font-semibold leading-tight hover:text-oud">{product.name}</Link><p className="mt-0.5 text-sm text-ink/70">{product.brand}</p></div>
-          <button type="button" className="icon-btn -mr-2 -mt-2" aria-label={`Togli ${product.name} dal carrello`} title="Togli" onClick={() => removeItem(product.id)}><Trash2 size={17} /></button>
+          <button type="button" className="icon-btn -mr-2 -mt-2" aria-label={`Togli ${product.name} dal carrello`} title="Togli" onClick={(event) => {
+            // La riga sparisce con il suo pulsante: chi usa la tastiera continua da quella accanto.
+            const row = event.currentTarget.closest('li');
+            (row?.nextElementSibling ?? row?.previousElementSibling)?.querySelector<HTMLElement>('a:not([tabindex])')?.focus({ preventScroll: true });
+            removeItem(product.id);
+          }}><Trash2 size={17} /></button>
         </div>
         {product.stock < item.quantity ? <p className="mt-1 text-sm font-semibold text-oud">{product.stock > 0 ? `Ne restano solo ${product.stock}` : 'Nel frattempo è andato esaurito'}</p> : null}
         <div className="mt-auto flex items-center justify-between gap-2 pt-2">
@@ -79,10 +109,21 @@ export function CouponField() {
   const [draft, setDraft] = useState('');
   const [message, setMessage] = useState('');
   const [isChecking, setIsChecking] = useState(false);
+  const [saved, setSaved] = useState<'checking' | 'valid' | 'expired' | 'unknown'>('checking');
+
+  // Il codice resta salvato nel browser anche per settimane: "applicato" si scrive solo se vale ancora.
+  useEffect(() => {
+    if (!couponCode) return;
+    let isCurrent = true;
+    setSaved('checking');
+    checkCoupon(couponCode).then((coupon) => (coupon ? 'valid' as const : 'expired' as const), () => 'unknown' as const).then((result) => { if (isCurrent) setSaved(result); });
+    return () => { isCurrent = false; };
+  }, [couponCode]);
 
   if (couponCode) {
+    const text = { checking: 'in verifica…', valid: 'applicato', expired: 'non è più valido', unknown: 'non verificato, riprova tra poco' }[saved];
     return (
-      <p className="flex items-center justify-between gap-2 rounded-2xl border border-emerald-800/25 bg-emerald-700/10 py-1 pl-4 pr-1 text-sm"><span>Codice <strong>{couponCode}</strong> applicato</span><button type="button" className="icon-btn" aria-label="Togli il codice sconto" onClick={() => setCouponCode('')}><X size={16} /></button></p>
+      <p role="status" className={`flex items-center justify-between gap-2 rounded-2xl border py-1 pl-4 pr-1 text-sm ${saved === 'valid' ? 'border-emerald-800/25 bg-emerald-700/10' : 'border-ink/20'}`}><span>Codice <strong>{couponCode}</strong> {text}</span><button type="button" className="icon-btn" aria-label="Togli il codice sconto" onClick={() => setCouponCode('')}><X size={16} /></button></p>
     );
   }
 

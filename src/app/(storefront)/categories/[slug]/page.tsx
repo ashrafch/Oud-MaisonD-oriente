@@ -29,7 +29,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const items = products.filter((product) => product.categories.includes(category.slug));
   return (
     <div className="night">
-    <section className="container min-h-[70vh] pb-20 pt-6 sm:pt-10">
+    <section className="container min-h-[70vh] pb-16 pt-8 sm:pt-14 lg:pb-24">
       {items.length ? <ProductCatalogClient key={slug} title={category.name} description={category.description} initialProducts={items} /> : (
         <>
           <h1 className="font-serif text-5xl sm:text-7xl">{category.name}</h1>

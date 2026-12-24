@@ -23,7 +23,6 @@ export function ProductScent({ product, children }: { product: Product; children
   const mist = useRef<HTMLCanvasElement>(null);
   const pressed = useRef(false);
   const bottle = useRef<BottleRenderer | null>(null);
-  const pointer = useRef<[number, number] | null>(null);
   const notes = scentNotes(product.notes);
   const onSkin = !product.categories.includes('casa');
   const turntable = hasTurntable(product.slug);
@@ -40,17 +39,12 @@ export function ProductScent({ product, children }: { product: Product; children
     const burst = new BurstMotion();
     if (!still) { burst.collect(element); bottle.current?.play(); }
     const tint = hexToRgb(mood);
-    const look: [number, number] = [0, 0];
     let request = 0, last = performance.now(), elapsed = 0, spray = 99, opened = false, onScreen = true;
 
     const frame = (now: number) => {
       const delta = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
       last = now;
       elapsed += delta;
-      const wanted = pointer.current ?? [0, 0];
-      const follow = 1 - Math.exp(-delta * 3.6);
-      look[0] += (wanted[0] - look[0]) * follow;
-      look[1] += (wanted[1] - look[1]) * follow;
       bottle.current?.draw(0, still ? -1 : elapsed < 2 ? -0.4 + elapsed * 0.9 : (((elapsed - 2) / 9) % 1) * 5 - 3.5);
       spray += delta;
       if (!opened && elapsed > 0.35) { opened = true; pressed.current = true; }
@@ -64,8 +58,8 @@ export function ProductScent({ product, children }: { product: Product; children
           ? { x: box.left - origin.left + box.width * nx, y: box.top - origin.top + box.height * ny, angle: -0.3, scale: box.height }
           : { x: 0, y: origin.height, angle: -0.85, scale: origin.height * 1.25 });
       } else jet?.step(delta, elapsed, null);
-      if (!still) burst.step({ delta, time: elapsed, spread: (elapsed > 0.5 ? 1 : 0) + (opened && spray < 0.3 ? 0.18 : 0), push: 0, pointer: [look[0] * 0.6, look[1] * 0.6] });
-      atmosphere?.render({ time: still ? 12 : elapsed + 8, light: 1.15, sprayAge: still ? 99 : spray, flow: 0, push: 0, pointer: look, mood: tint }, delta);
+      if (!still) burst.step({ delta, time: elapsed, spread: (elapsed > 0.5 ? 1 : 0) + (opened && spray < 0.3 ? 0.18 : 0), push: 0, pointer: [0, 0] });
+      atmosphere?.render({ time: still ? 12 : elapsed + 8, light: 1.15, sprayAge: still ? 99 : spray, flow: 0, push: 0, pointer: [0, 0], mood: tint }, delta);
       if (!still && onScreen) request = requestAnimationFrame(frame);
     };
     const wake = () => {
@@ -97,17 +91,8 @@ export function ProductScent({ product, children }: { product: Product; children
   }, [product.slug, mood]);
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[0.95fr_1fr] lg:gap-12">
-      <div
-        ref={stage}
-        className="product-stage"
-        onPointerMove={event => {
-          if (event.pointerType !== 'mouse') return;
-          const box = event.currentTarget.getBoundingClientRect();
-          pointer.current = [((event.clientX - box.left) / box.width) * 2 - 1, ((event.clientY - box.top) / box.height) * 2 - 1];
-        }}
-        onPointerLeave={() => { pointer.current = null; }}
-      >
+    <div className="grid gap-10 lg:grid-cols-[0.95fr_1fr] lg:gap-16">
+      <div ref={stage} className="product-stage">
         <canvas ref={smoke} aria-hidden="true" className="cine-smoke" />
         <ScentBurst notes={notes} focus={focus} plane="back" />
         {turntable

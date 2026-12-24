@@ -7,12 +7,14 @@ import { CreditCard, Lock, MessageCircle, Store, Truck, Wallet } from 'lucide-re
 import { Button } from '@/components/ui/button';
 import { boutique } from '@/data/boutique';
 import { formatPrice, useCartStore, type CustomerDraft, type DeliveryMethod } from '@/lib/cart/store';
+import { useMounted } from '@/lib/cart/use-mounted';
 import type { Product } from '@/types/catalog';
-import { CouponField, TotalsList, useCart } from './cart-summary';
+import { CartPlaceholder, CouponField, StockNotice, TotalsList, useCart } from './cart-summary';
 
 type TextField = 'fullName' | 'email' | 'phone' | 'address' | 'zip' | 'city';
 type Payment = 'manual' | 'stripe' | 'paypal';
 
+export const CHECKOUT_DRAFT = 'oude-dati-ordine';
 const emptyCustomer: CustomerDraft = { fullName: '', email: '', phone: '', address: '', city: '', zip: '', notes: '' };
 const stripeEnabled = Boolean(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY);
 const paypalEnabled = process.env.NEXT_PUBLIC_PAYPAL_ENABLED === 'true' && Boolean(process.env.NEXT_PUBLIC_PAYPAL_CLIENT_ID);
@@ -40,7 +42,6 @@ declare global {
 
 export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Product[] }) {
   const router = useRouter();
-  const clearCart = useCartStore((state) => state.clearCart);
   const notify = useCartStore((state) => state.notify);
   const [customer, setCustomer] = useState(emptyCustomer);
   const [delivery, setDelivery] = useState<DeliveryMethod>('shipping');
@@ -49,8 +50,29 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [failure, setFailure] = useState('');
   const form = useRef<HTMLFormElement>(null);
+  const mounted = useMounted();
   const paypalInternalOrderId = useRef<string | undefined>(undefined);
   const { items, lines, totals, coupons, couponCode } = useCart(initialProducts, delivery);
+
+  // I dati restano in questa scheda del browser: chi va su Stripe e torna indietro non li riscrive.
+  useEffect(() => {
+    try {
+      const draft = JSON.parse(sessionStorage.getItem(CHECKOUT_DRAFT) ?? 'null') as { customer?: Partial<CustomerDraft>; delivery?: DeliveryMethod } | null;
+      if (!draft) return;
+      setCustomer({ ...emptyCustomer, ...draft.customer });
+      if (draft.delivery === 'pickup') setDelivery('pickup');
+    } catch { sessionStorage.removeItem(CHECKOUT_DRAFT); }
+  }, []);
+  useEffect(() => {
+    if (customer === emptyCustomer && delivery === 'shipping') return;
+    sessionStorage.setItem(CHECKOUT_DRAFT, JSON.stringify({ customer, delivery }));
+  }, [customer, delivery]);
+  // Con "indietro" il browser può riproporre la pagina com'era, con il pulsante ancora in attesa.
+  useEffect(() => {
+    const wake = (event: PageTransitionEvent) => { if (event.persisted) setIsSubmitting(false); };
+    window.addEventListener('pageshow', wake);
+    return () => window.removeEventListener('pageshow', wake);
+  }, []);
 
   const fields: TextField[] = delivery === 'pickup' ? ['fullName', 'email', 'phone'] : ['fullName', 'email', 'phone', 'address', 'zip', 'city'];
   const isFieldValid = (field: TextField) => rules[field].valid((customer[field] ?? '').trim());
@@ -90,8 +112,8 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
       }
       const { order } = await post<{ order?: { id: string } }>('/api/checkout', { mode: 'manual_order', ...orderBody });
       if (!order) throw new Error();
+      // Il carrello lo svuota la pagina di conferma: farlo qui mostrerebbe per un attimo "Il carrello è vuoto".
       router.push(`/checkout/success?order=${order.id}`);
-      clearCart();
     } catch (error) {
       setFailure(`${error instanceof Error && error.message ? `${error.message}. ` : ''}${payment === 'stripe' ? 'Il pagamento non è partito e non ti è stato addebitato nulla.' : 'La richiesta non risulta inviata.'} Il carrello è ancora qui: riprova tra poco.`);
       setIsSubmitting(false);
@@ -112,7 +134,6 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
       const captured = await post<{ status?: string; orderId?: string }>(`/api/paypal/orders/${paypalOrderId}/capture`, { orderId: paypalInternalOrderId.current });
       if (captured.status !== 'COMPLETED') throw new Error('Pagamento PayPal non completato');
       router.push(`/checkout/success?order=${captured.orderId ?? paypalInternalOrderId.current}&payment=paypal`);
-      clearCart();
     }
   };
 
@@ -143,12 +164,13 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
     return () => script.removeEventListener('load', renderPayPalButtons);
   }, [payment, renderPayPalButtons]);
 
+  if (!mounted) return <CartPlaceholder title="Completa l’ordine" />;
   if (!lines.length) {
     return (
-      <section className="container grid min-h-[50vh] content-center justify-items-center py-12 text-center">
-        <h1 className="font-serif text-4xl sm:text-6xl">Il carrello è vuoto</h1>
-        <p className="mt-4 text-ink/75">Scegli un profumo per proseguire.</p>
-        <Button href="/products" className="mt-6">Scopri i profumi</Button>
+      <section className="container grid min-h-[60vh] content-center justify-items-center py-16 text-center">
+        <h1 className="font-serif text-5xl leading-none sm:text-7xl">Il carrello è vuoto</h1>
+        <p className="mt-5 text-soft">Scegli un profumo per proseguire.</p>
+        <Button href="/products" className="mt-8">Scopri i profumi</Button>
       </section>
     );
   }
@@ -175,9 +197,9 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
   ];
 
   return (
-    <section className="container py-8 sm:py-12">
-      <h1 className="font-serif text-4xl sm:text-6xl">Completa l’ordine</h1>
-      <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_400px] lg:gap-14">
+    <section className="container pb-16 pt-8 sm:pt-14 lg:pb-24">
+      <h1 className="font-serif text-5xl leading-none sm:text-7xl">Completa l’ordine</h1>
+      <div className="mt-8 grid gap-10 lg:grid-cols-[1fr_400px] lg:gap-16">
         <form ref={form} onSubmit={(event) => void submitOrder(event)} noValidate className="grid content-start gap-10">
           <fieldset>
             <legend className="font-serif text-3xl">Come vuoi riceverlo?</legend>
@@ -210,6 +232,7 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
           </fieldset>
 
           <div>
+            <StockNotice lines={lines} className="mb-4" />
             <p role="alert" className={failure ? 'mb-4 rounded-2xl border border-oud/30 bg-oud/5 p-4 text-sm' : ''}>{failure}</p>
             {payment === 'paypal' ? <div id="paypal-button-container" /> : (
               <button type="submit" className="btn btn-primary w-full !min-h-14 !text-base" disabled={isSubmitting}>
@@ -225,7 +248,7 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
           <ul className="grid gap-3">
             {lines.map(({ item, product }) => (
               <li key={product.id} className="flex items-center gap-3 text-sm">
-                <span className="relative h-16 w-14 shrink-0 overflow-hidden rounded-xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="56px" className="object-cover" /></span>
+                <span className="relative h-16 w-14 shrink-0 overflow-hidden rounded-2xl bg-[#230b08]"><Image src={product.image} alt="" fill sizes="56px" className="object-cover" /></span>
                 <span className="min-w-0 flex-1"><span className="block font-semibold leading-tight">{product.name}</span><span className="text-ink/70">{item.quantity === 1 ? '1 pezzo' : `${item.quantity} pezzi`}</span></span>
                 <span className="font-semibold tabular-nums">{formatPrice(product.price * item.quantity)}</span>
               </li>
@@ -241,11 +264,11 @@ export function CheckoutClient({ initialProducts = [] }: { initialProducts?: Pro
 
 function Choice({ name, icon: Icon, label, detail, checked, onChange }: { name: string; icon: typeof Truck; label: string; detail: string; checked: boolean; onChange: () => void }) {
   return (
-    <label className={`flex cursor-pointer items-start gap-4 rounded-[18px] border p-4 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-saffron ${checked ? 'border-oud bg-oud/5' : 'border-ink/20 bg-[#fffdf9] hover:border-saffron'}`}>
+    <label className={`flex cursor-pointer items-start gap-4 rounded-[20px] border p-4 transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-[var(--focus)] ${checked ? 'border-oud bg-oud/5' : 'border-[var(--field-line)] bg-[#fffdf9] hover:border-saffron'}`}>
       <input type="radio" name={name} checked={checked} onChange={onChange} className="sr-only" />
       <Icon size={22} className={`mt-0.5 shrink-0 ${checked ? 'text-oud' : 'text-ink/65'}`} aria-hidden="true" />
       <span className="min-w-0 flex-1"><span className="block font-semibold">{label}</span><span className="mt-0.5 block text-sm leading-5 text-ink/75">{detail}</span></span>
-      <span aria-hidden="true" className={`mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 ${checked ? 'border-[6px] border-oud' : 'border-ink/30'}`} />
+      <span aria-hidden="true" className={`mt-0.5 h-5 w-5 shrink-0 rounded-full border-2 ${checked ? 'border-[6px] border-oud' : 'border-ink/50'}`} />
     </label>
   );
 }

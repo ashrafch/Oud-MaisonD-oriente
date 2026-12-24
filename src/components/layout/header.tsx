@@ -7,6 +7,7 @@ import { ArrowRight, ChevronDown, Gift, Heart, MapPin, Menu, PackageSearch, Sear
 import { SearchDialog } from '@/components/storefront/search-dialog';
 import { SideSheet } from '@/components/ui/side-sheet';
 import { useCartStore } from '@/lib/cart/store';
+import { useMounted } from '@/lib/cart/use-mounted';
 import { cn } from '@/lib/utils/cn';
 import type { Category } from '@/types/catalog';
 
@@ -79,13 +80,13 @@ export function Header({ brands, categories }: { brands: Brand[]; categories: Ca
         onMouseLeave={() => setPanelOpen(false)}
         onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPanelOpen(false); }}
       >
-        <p className={cn('overflow-hidden px-4 text-center text-xs font-medium leading-9 transition-all duration-300', isNight ? 'text-soft' : 'bg-oud text-cream', isScrolled ? 'max-h-0' : 'max-h-9')}>
+        <p className={cn('overflow-hidden px-4 text-center text-xs font-medium leading-9 transition-all duration-300', 'text-soft', isScrolled ? 'max-h-0' : 'max-h-9')}>
           Acquista online o ritira in boutique a Bologna
         </p>
 
         <div className={cn('container flex items-center justify-between gap-4 transition-all duration-300', isScrolled ? 'h-16' : 'h-16 lg:h-[76px]')}>
           <div className="flex items-center gap-1 lg:gap-0">
-            <button type="button" aria-label="Apri il menu" className="icon-btn -ml-2 lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
+            <button type="button" aria-label="Apri il menu" className="icon-btn -ml-3 lg:hidden" onClick={() => setMenuOpen(true)}><Menu size={22} /></button>
             <Link href="/" className="focus-ring flex items-center gap-3">
               <span className="sr-only">OUDÉ Maison D&apos;Oriente</span>
               <span aria-hidden="true" className="wordmark w-[92px] lg:w-[104px]" />
@@ -99,7 +100,7 @@ export function Header({ brands, categories }: { brands: Brand[]; categories: Ca
               type="button"
               aria-expanded={panelOpen}
               aria-controls="menu-profumi"
-              className={cn('focus-ring flex min-h-11 items-center gap-1.5 px-4 transition-colors hover:text-saffron', (pathname.startsWith('/products') || pathname.startsWith('/categories')) && 'text-accent')}
+              className={cn('focus-ring flex min-h-11 items-center gap-1.5 px-4 transition-colors hover:text-accent', (pathname.startsWith('/products') || pathname.startsWith('/categories')) && 'text-accent')}
               // Il passaggio del mouse ha già aperto il pannello: con il mouse il clic non deve richiuderlo.
               onPointerEnter={(event) => { if (event.pointerType === 'mouse') setPanelOpen(true); }}
               onClick={(event) => setPanelOpen((open) => (event.detail ? true : !open))}
@@ -128,7 +129,7 @@ export function Header({ brands, categories }: { brands: Brand[]; categories: Ca
               <p className="text-sm text-soft">Marchi</p>
               <ul className="mt-2 grid grid-cols-2 gap-x-6">
                 {brands.slice(0, 10).map((brand) => (
-                  <li key={brand.name}><Link href={brandHref(brand.name)} onClick={close} className="focus-ring flex min-h-10 items-center justify-between gap-2 font-semibold transition-colors hover:text-accent">{brand.name} <span className="text-sm font-normal text-soft">{brand.count}</span></Link></li>
+                  <li key={brand.name}><Link href={brandHref(brand.name)} onClick={close} className="focus-ring flex min-h-11 items-center justify-between gap-2 font-semibold transition-colors hover:text-accent">{brand.name} <span className="text-sm font-normal text-soft">{brand.count}</span></Link></li>
                 ))}
               </ul>
             </div>
@@ -164,7 +165,7 @@ export function Header({ brands, categories }: { brands: Brand[]; categories: Ca
           </div>
           <ul className="border-t border-line pt-3 font-semibold">
             <li><Link href="/track" onClick={close} className="flex min-h-12 items-center gap-3"><PackageSearch size={19} aria-hidden="true" /> Segui il tuo ordine</Link></li>
-            <li><Link href="/wishlist" onClick={close} className="flex min-h-12 items-center gap-3"><Heart size={19} aria-hidden="true" /> Preferiti</Link></li>
+            <li><Link href="/wishlist" onClick={close} className="flex min-h-12 items-center gap-3"><Heart size={19} aria-hidden="true" /> Preferiti <WishlistCount /></Link></li>
             <li><Link href="/about" onClick={close} className="flex min-h-12 items-center gap-3"><MapPin size={19} aria-hidden="true" /> La boutique</Link></li>
           </ul>
         </nav>
@@ -187,20 +188,24 @@ function LinkGroup({ title, links, onNavigate }: { title: string; links: { label
 
 function NavLink({ href, pathname, children }: { href: string; pathname: string; children: ReactNode }) {
   const active = pathname === href;
-  return <Link href={href} aria-current={active ? 'page' : undefined} className={cn('focus-ring flex min-h-11 items-center px-4 transition-colors hover:text-saffron', active && 'text-accent')}>{children}</Link>;
+  return <Link href={href} aria-current={active ? 'page' : undefined} className={cn('focus-ring flex min-h-11 items-center px-4 transition-colors hover:text-accent', active && 'text-accent')}>{children}</Link>;
+}
+
+function WishlistCount() {
+  const count = useCartStore((state) => state.wishlist.length);
+  const mounted = useMounted();
+  return mounted && count ? <span className="ml-auto text-sm font-normal text-soft">{count}</span> : null;
 }
 
 function HeaderActions({ onSearch }: { onSearch: () => void }) {
   const itemCount = useCartStore((state) => state.items.reduce((sum, item) => sum + item.quantity, 0));
   const wishlistCount = useCartStore((state) => state.wishlist.length);
   const openCartDrawer = useCartStore((state) => state.openCartDrawer);
-  // Il carrello salvato esiste solo nel browser: mostrarlo subito darebbe un HTML diverso dal server.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useMounted();
   const badge = 'absolute -right-0.5 top-0 min-w-5 rounded-full px-1 text-center text-xs font-bold leading-5';
 
   return (
-    <div className="flex shrink-0 items-center sm:gap-1">
+    <div className="-mr-3 flex shrink-0 items-center sm:gap-1">
       <button type="button" aria-label="Cerca un profumo" title="Cerca" className="icon-btn" onClick={onSearch}><Search size={20} /></button>
       <Link aria-label="Segui il tuo ordine" title="Segui il tuo ordine" className="icon-btn !hidden lg:!grid" href="/track"><PackageSearch size={20} /></Link>
       <Link aria-label="Preferiti" title="Preferiti" className="icon-btn relative !hidden sm:!grid" href="/wishlist">

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { availableNotes, hasNoteId, noteFamilies } from '../src/lib/scent/families.ts';
+import { availableNotes, companionNotes, hasNoteId, noteFamilies } from '../src/lib/scent/families.ts';
 import { matchQuiz, similarProducts } from '../src/lib/scent/match.ts';
-import { filterProducts, noFilters } from '../src/lib/catalog/filters.ts';
+import { featuredProducts, filterProducts, noFilters } from '../src/lib/catalog/filters.ts';
 
 const product = (id, notes, extra = {}) => ({
   id, slug: id, name: id, brand: 'Prova', price: 50, category: 'oud', categories: ['oud'], image: '', stock: 3, intensity: 'Intenso',
@@ -51,4 +51,19 @@ test('chi cerca un nome trova prima quel profumo, poi chi ha solo la nota', () =
   const byNote = product('rosa-nota', { heart: ['Oud'] }, { name: 'Altro', tags: ['bestseller'] });
   const byName = product('oud-nome', {}, { name: 'Oud Royal' });
   assert.deepEqual(filterProducts([byNote, byName], { ...noFilters, query: 'oud' }).map(({ id }) => id), ['oud-nome', 'rosa-nota']);
+});
+
+test('le note che si sposano sono quelle trovate insieme più spesso', () => {
+  const products = [
+    product('1', { heart: ['Rosa'], base: ['Oud', 'Ambra'] }),
+    product('2', { heart: ['Rosa'], base: ['Oud'] }),
+    product('3', { heart: ['Gelsomino'], base: ['Vaniglia'] })
+  ];
+  const rosa = noteFamilies.find(({ id }) => id === 'rosa');
+  assert.deepEqual(companionNotes(rosa, noteFamilies, products).map(({ id, count }) => [id, count]), [['oud', 2], ['ambra', 1]]);
+});
+
+test('la selezione mostra solo profumi disponibili, prima i più venduti', () => {
+  const products = [product('nuovo', {}, { tags: ['nuovo'] }), product('finito', {}, { tags: ['bestseller'], stock: 0 }), product('amato', {}, { tags: ['bestseller'] }), product('altro', {})];
+  assert.deepEqual(featuredProducts(products, 2).map(({ id }) => id), ['amato', 'nuovo']);
 });

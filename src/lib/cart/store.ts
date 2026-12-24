@@ -4,7 +4,7 @@ import type { Product } from '@/types/catalog';
 import type { Coupon } from '@/lib/supabase/coupons';
 
 export type CartItem = { productId: string; quantity: number };
-export type ToastMessage = { id: string; title: string; description?: string; tone?: 'success' | 'info' | 'warning' };
+export type ToastMessage = { id: string; title: string; description?: string; tone?: 'success' | 'info' | 'warning'; link?: { label: string; href: string } };
 export type DeliveryMethod = 'shipping' | 'pickup';
 export type CustomerDraft = {
   deliveryMethod?: DeliveryMethod;
@@ -130,7 +130,8 @@ export const useCartStore = create<CartState>()(
           toast: {
             id: crypto.randomUUID(),
             title: wishlist.includes(productId) ? 'Salvato nei preferiti' : 'Rimosso dai preferiti',
-            tone: 'success'
+            tone: 'success',
+            link: wishlist.includes(productId) ? { label: 'Vedi i preferiti', href: '/wishlist' } : undefined
           }
         };
       }),

@@ -1,6 +1,6 @@
 # Project checklist e quadro produzione
 
-Ultimo aggiornamento: 22/12/2026
+Ultimo aggiornamento: 24/12/2026
 
 ## Maison experience — 22/12/2026, branch `feat/maison-experience`
 
@@ -13,6 +13,11 @@ Ultimo aggiornamento: 22/12/2026
 - [x] SEO: dati strutturati per negozio, prodotti, percorsi e FAQ; immagine di condivisione; pagina 404 con proposte.
 - [x] Pannello: selezione di più prodotti per mostrarli, nasconderli o scontarli insieme; prodotti e ordini scaricabili per Excel; nuova pagina di accesso.
 - [x] Testi legali: corretti accenti e refusi, tolti i segnaposto visibili ai clienti.
+- [x] "Parti da una nota" è un quadrante che si gira (dito, mouse, frecce): al centro l'ingrediente vero, fili verso le note con cui si sposa, tre profumi e i collegamenti al catalogo (`note-explorer.tsx`, `companionNotes`).
+- [x] Revisione di spazi e geometrie: sezioni 64/96 px, titoli su una scala sola, raggi 16/20/24, griglie da tablet, footer senza marchio gigante. Guida e "Componi" sono di notte come il resto della scelta.
+- [x] Foto prodotto con la stessa penombra ai bordi; nessun effetto segue più il mouse.
+- [x] Carrello e checkout: "Acquista ora" rispetta la quantità, i dati restano tornando da Stripe, avviso con correzione se le scorte sono scese, codice sconto scaduto segnalato, conferma che svuota il carrello una volta sola.
+- [ ] Ricaricare dal pannello le foto di Hilm e Sherif senza bande bianche ai lati (per ora le ritaglia `globals.css`).
 - [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
 - [ ] Impostare `NEXT_PUBLIC_BUSINESS_FISCAL_DATA` (ragione sociale e partita IVA): finché manca, il footer non le mostra.
 

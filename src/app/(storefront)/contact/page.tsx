@@ -26,7 +26,7 @@ export default function ContactPage() {
   return (
     <div className="night relative isolate overflow-hidden">
       <Image src="/scent/atmosphere/bakhoor.webp" alt="" fill priority sizes="100vw" className="-z-10 object-cover object-[80%_50%] opacity-35 lg:opacity-80" />
-      <section className="container pb-24 pt-8 lg:min-h-[760px] lg:pt-16">
+      <section className="container pb-16 pt-8 sm:pt-14 lg:min-h-[760px] lg:pb-24">
         <h1 className="font-serif text-6xl leading-[.95] sm:text-8xl">Parliamone</h1>
         <p className="mt-6 max-w-md text-lg leading-8 text-soft">Un dubbio su un profumo, un regalo da scegliere, un ordine da seguire. Per un acquisto già fatto, tieni a portata di mano il codice dell’ordine.</p>
         <ul className="mt-10 max-w-xl">

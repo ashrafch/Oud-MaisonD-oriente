@@ -15,7 +15,7 @@ export function RecentlyViewedProducts({ except }: { except?: string }) {
 
   return (
     <section className="night" aria-labelledby="visti-titolo">
-      <div className="container py-14 lg:py-20">
+      <div className="container py-16 lg:py-24">
         <h2 id="visti-titolo" className="font-serif text-3xl sm:text-5xl">Visti di recente</h2>
         <div className="rail mt-6">{products.map((product) => <ProductCard key={product.id} product={product} />)}</div>
       </div>
