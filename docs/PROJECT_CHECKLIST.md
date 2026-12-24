@@ -2,7 +2,7 @@
 
 Ultimo aggiornamento: 24/12/2026
 
-## Maison experience — 22/12/2026, branch `feat/maison-experience`
+## Maison experience — 22/12/2026, pubblicato in Production il 24/12/2026
 
 - [x] Due ambienti in `globals.css`: `.night` per guardare e scegliere (home, catalogo, schede, preferiti, boutique), `.day` per pagare e leggere (carrello, checkout, ordine, pagine di servizio). I componenti usano solo i colori `fg soft line accent panel`.
 - [x] Caratteri nel progetto (`src/app/fonts`, licenza OFL): Italiana per i titoli, Hanken Grotesk per testi e cifre, Aref Ruqaa per le parole arabe. Prima i caratteri del marchio non venivano mai caricati.
@@ -18,7 +18,8 @@ Ultimo aggiornamento: 24/12/2026
 - [x] Foto prodotto con la stessa penombra ai bordi; nessun effetto segue più il mouse.
 - [x] Carrello e checkout: "Acquista ora" rispetta la quantità, i dati restano tornando da Stripe, avviso con correzione se le scorte sono scese, codice sconto scaduto segnalato, conferma che svuota il carrello una volta sola.
 - [ ] Ricaricare dal pannello le foto di Hilm e Sherif senza bande bianche ai lati (per ora le ritaglia `globals.css`).
-- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [x] Preview approvata il 24/12/2026 e unita a `main` (`ba3b3ee`): pagine principali HTTP 200, admin chiuso senza accesso, nessun errore.
+- [ ] Provare il sito pubblicato su un telefono reale.
 - [ ] Impostare `NEXT_PUBLIC_BUSINESS_FISCAL_DATA` (ragione sociale e partita IVA): su Vercel esiste ma è vuota, e finché lo è il footer non le mostra.
 
 ## Negozio e pannello più semplici — 19/12/2026, pubblicato in Production
@@ -46,7 +47,8 @@ Ultimo aggiornamento: 24/12/2026
 - [x] Flaconi con rotazione automatica e continua (video a 60 fps con trasparenza, indipendente dal mouse) e riflesso a terra; si scarica solo per il profumo su cui ci si ferma.
 - [x] Card dei profumi con la foto reale a tutta larghezza, ingredienti animati e luce che segue il mouse; tolti archi e fondi neutri.
 - [x] Pulsanti, filtri, campi e riquadri unificati (`btn`, `chip`, `icon-btn`, `field`, `surface` in `globals.css`).
-- [ ] Validare la Preview, anche su un telefono reale, prima del merge su `main`.
+- [x] Preview approvata il 24/12/2026 e unita a `main` (`ba3b3ee`): pagine principali HTTP 200, admin chiuso senza accesso, nessun errore.
+- [ ] Provare il sito pubblicato su un telefono reale.
 - [ ] Impostare `NEXT_PUBLIC_WHATSAPP_NUMBER`: in produzione è ancora attivo il numero di esempio.
 
 ## Hero 3D e note olfattive animate — 18/12/2026, branch `feat/hero-3d-scent`
